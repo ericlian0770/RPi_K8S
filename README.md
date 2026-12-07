@@ -1,1 +1,248 @@
 # RPi_K8S
+
+Modernized, idempotent automation scripts for building **Raspberry Pi & Linux Kubernetes clusters** (`kubeadm` v1.37 + `containerd` and lightweight **K3s**), installing **AI coding CLIs & agents**, provisioning **Windows dev workstations / L2TP VPNs**, and configuring **AWS EC2 Security Groups**.
+
+## Repository Structure
+
+```text
+RPi_K8S/
+├── k8s/
+│   ├── common.sh              # Shared helpers (swap, sysctl, containerd, RPi cgroups, kubeconfig, Flannel CNI)
+│   ├── rpi-kubeadm.sh         # Raspberry Pi OS (Bookworm/Trixie) & Ubuntu on RPi kubeadm setup
+│   ├── debian-kubeadm.sh      # Ubuntu (22.04/24.04/26.04) & Debian (12/13) server kubeadm setup
+│   ├── rhel-kubeadm.sh        # Rocky Linux / AlmaLinux / RHEL / CentOS Stream 9+ kubeadm setup
+│   └── install-k3s.sh         # Lightweight K3s installer (server/agent/HA/uninstall) for RPi & Linux
+├── tools/
+│   ├── ai-tools.sh            # Official installers for Gemini CLI, Codex, OpenCode, Pi, OpenClaw, Antigravity, Vibe, Hermes, VS Code, Cline
+│   ├── ltfs-tape.sh           # LTFS build dependencies + SCSI/tape drive utilities (mt-st, sg3-utils, lsscsi, fuse3)
+│   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps & OpenWrt flasher
+│   ├── telephony-modem.sh     # Conexant CX93010 Serial, HylaFAX (Server/Client/Dual-Port), mgetty-voice & Asterisk PJSIP PBX
+│   └── cx93010_auto_dial.py   # Python pyserial CX93010 voice auto-dialer, AT tester & WAV (AT+VTX) streamer
+├── windows/
+│   ├── setup-workstation.ps1  # Winget workstation provisioning + WSL2 Ubuntu setup
+│   └── setup-l2tp-vpn.ps1     # Parameterized Windows L2TP/IPsec VPN configuration
+├── aws/
+│   └── configure-sg.sh        # Safe, parameterized AWS EC2 Security Group helper
+├── .gitattributes             # Enforces LF for *.sh and CRLF for *.ps1
+└── .gitignore
+```
+
+---
+
+## 1. Kubernetes Setup (`k8s/`)
+
+### Option A: Lightweight K3s (Recommended for Raspberry Pi)
+
+K3s bundles `containerd`, Flannel, and CoreDNS with low memory overhead — ideal for Raspberry Pi 4/5 nodes.
+
+```bash
+# Control-plane server
+sudo bash k8s/install-k3s.sh --role server --hostname rpi-k3s-1
+
+# Optional HA (embedded etcd) without bundled Traefik
+sudo bash k8s/install-k3s.sh --role server --cluster-init --disable-traefik
+
+# Join a worker node (get the token from the server output or /var/lib/rancher/k3s/server/node-token)
+sudo bash k8s/install-k3s.sh \
+  --role agent \
+  --hostname rpi-k3s-2 \
+  --server-url https://<SERVER_IP>:6443 \
+  --token <NODE_TOKEN>
+
+# Uninstall K3s
+sudo bash k8s/install-k3s.sh --uninstall
+```
+
+> **Note (Raspberry Pi):** If memory cgroups (`cgroup_memory=1 cgroup_enable=memory`) are not yet enabled in `/boot/firmware/cmdline.txt` (or `/boot/cmdline.txt`), the script updates the file and asks you to reboot before continuing.
+
+### Option B: Standard `kubeadm` Cluster (`v1.37` + `containerd` + Flannel)
+
+All `kubeadm` scripts configure:
+- Swap disabled (including `dphys-swapfile` / `rpi-swap` on Raspberry Pi OS)
+- Kernel modules (`overlay`, `br_netfilter`) and `sysctl` forwarding rules
+- `containerd` with `SystemdCgroup = true`
+- Official community package repository (`pkgs.k8s.io/core:/stable:/v1.37/`)
+- Flannel CNI (`10.244.0.0/16`) and non-root `~/.kube/config`
+
+#### Raspberry Pi OS / Ubuntu on RPi
+```bash
+# Control plane (add --allow-scheduling for single-node/homelab clusters)
+sudo bash k8s/rpi-kubeadm.sh --hostname rpi-cp1 --role control-plane --allow-scheduling
+
+# Worker node (optional --with-hardware-tools installs i2c-tools, ipmitool, python3-venv)
+sudo bash k8s/rpi-kubeadm.sh --hostname rpi-worker1 --role worker --with-hardware-tools
+```
+
+#### Ubuntu / Debian Servers
+```bash
+# Control plane
+sudo bash k8s/debian-kubeadm.sh --role control-plane --with-ops-tools
+
+# Worker node
+sudo bash k8s/debian-kubeadm.sh --role worker --join "kubeadm join <IP>:6443 --token <TOKEN> --discovery-token-ca-cert-hash sha256:<HASH>"
+```
+
+#### Rocky Linux / AlmaLinux / RHEL / CentOS Stream 9+
+```bash
+# Control plane (automatically sets SELinux permissive & opens required firewalld ports)
+sudo bash k8s/rhel-kubeadm.sh --role control-plane
+
+# Worker node
+sudo bash k8s/rhel-kubeadm.sh --role worker
+```
+
+Pass `--k8s-version v1.36` (or any supported minor branch on `pkgs.k8s.io`) to target a different Kubernetes minor version, or `--cni none --pod-cidr <CIDR>` if you plan to install Calico or Cilium yourself.
+
+---
+
+## 2. AI Coding & Agent Tools (`tools/ai-tools.sh`)
+
+Installs verified official CLI packages and editors on Linux, WSL2, or macOS without broken flags or placeholder packages.
+
+```bash
+# View all supported tools and install methods
+bash tools/ai-tools.sh --list
+
+# Install specific tools
+bash tools/ai-tools.sh --only gemini,codex,opencode,antigravity,cline
+
+# Preview commands without installing
+bash tools/ai-tools.sh --all --dry-run
+
+# Install everything
+bash tools/ai-tools.sh --all
+```
+
+Included tools:
+| Name | Tool | Install Source |
+| :--- | :--- | :--- |
+| `gemini` | Google Gemini CLI | `npm install -g @google/gemini-cli` |
+| `codex` | OpenAI Codex CLI | `npm install -g @openai/codex` |
+| `opencode` | OpenCode | `https://opencode.ai/install` |
+| `pi` | Pi Coding Agent | `npm install -g --ignore-scripts @earendil-works/pi-coding-agent` |
+| `openclaw` | OpenClaw | `https://openclaw.ai/install.sh` |
+| `antigravity` | Google Antigravity CLI (`agy`) | `https://antigravity.google/cli/install.sh` |
+| `vibe` | Mistral Vibe CLI | `https://mistral.ai/vibe/install.sh` |
+| `hermes` | Nous Research Hermes Agent | `https://hermes-agent.nousresearch.com/install.sh` |
+| `vscode` | Visual Studio Code | Official Microsoft APT repository |
+| `cline` | Cline VS Code Extension | `code --install-extension saoudrizwan.claude-dev` |
+
+### LTFS & Tape Drive Toolkit (`tools/ltfs-tape.sh`)
+
+Installs LTFS compilation dependencies (`git`, `build-essential`, `automake`, `autoconf`, `libtool`, `pkg-config`, `libfuse-dev`, `uuid-dev`, `libxml2-dev`, `libsnmp-dev`, `libicu-dev`) and Linux SCSI/tape utilities (`mt-st`, `sg3-utils`, `lsscsi`, `fuse3`).
+
+```bash
+# Install all LTFS build deps and SCSI/tape utilities
+sudo bash tools/ltfs-tape.sh --install
+
+# Inspect connected SCSI / tape devices (/dev/sgX, /dev/nst0)
+bash tools/ltfs-tape.sh --status
+```
+
+### Off-Grid Survival & RF Core Toolkit (`tools/rpi-survival-rf.sh`)
+
+Interactive menu and modular installer for Raspberry Pi (ARMv7 / ARM64) covering **101 Debian-verified off-grid survival apps**, plus an auto-updating **Kiwix ZIM offline library downloader** (Medical ZH/EN, Wikipedia ZH, iFixit, Appropedia, Wikivoyage), Taiwan/Japan offline maps, PortaPack H1 Mayhem firmware flashing, and Orange Pi Zero OpenWrt MicroSD flashing.
+
+```bash
+# Launch interactive menu
+bash tools/rpi-survival-rf.sh
+
+# List all categorized survival apps
+bash tools/rpi-survival-rf.sh --list-apps
+
+# Core setup (2GB swap + core survival/RF apps + udev rules)
+sudo bash tools/rpi-survival-rf.sh --install-all
+
+# Full suite (Core + all 49 extra RF/Ham, Mesh/Voice/Tor, and Recovery/Security apps)
+sudo bash tools/rpi-survival-rf.sh --install-full
+
+# Or install individual extra survival profiles
+sudo bash tools/rpi-survival-rf.sh --install-rf-extra      # rtl-433, readsb, wsjtx, js8call, qsstv, pat, xastir, chirp, hamlib, SoapySDR
+sudo bash tools/rpi-survival-rf.sh --install-comms-extra   # batctl, mumble-server, weechat, syncthing, tor, onionshare-cli, magic-wormhole, qrencode, zbar, gammu
+sudo bash tools/rpi-survival-rf.sh --install-ops-extra     # testdisk/photorec, gddrescue, smartmontools, borg, restic, nmap, wavemon, pass, oathtool, paperkey, espeak-ng, yt-dlp
+sudo bash tools/rpi-survival-rf.sh --install-map-apps      # Cruiser Desktop (Mapsforge .map) + Elevate theme, QGIS (.osm.pbf), Navit + maptool, Marble, QMapShack, Viking, GpsPrune
+
+# Download Taiwan & Japan offline maps + Cruiser Desktop without sudo
+bash tools/rpi-survival-rf.sh --download-cruiser
+bash tools/rpi-survival-rf.sh --download-maps all          # tw-pbf, jp-pbf, tw-map, jp-map, all-tw, or all
+bash tools/rpi-survival-rf.sh --convert-navit ~/offline_maps/taiwan-latest.osm.pbf
+
+# Preview any mode without modifying the system
+bash tools/rpi-survival-rf.sh --install-full --dry-run
+```
+
+### Conexant CX93010 Modem, HylaFAX & Asterisk VoIP (`tools/telephony-modem.sh`, `tools/cx93010_auto_dial.py`)
+
+Installs and configures serial AT debugging (`minicom`, `picocom`, `screen`, `python3-serial`, `sox`), **HylaFAX** fax server/remote client (including dual-port `ttyACM0`/`ttyACM1` guidance), **mgetty-voice**, and **Asterisk PJSIP PBX** (native APT on Ubuntu/Debian 12, or multi-arch `andrius/asterisk:stable` Docker container with `--network host` on Debian 13 Trixie).
+
+```bash
+# Check connected USB modems (/dev/ttyACM*), dialout group, and installed tools
+bash tools/telephony-modem.sh --status
+
+# Install full telephony stack (Serial/pyserial + HylaFAX Server + mgetty-voice + Asterisk)
+sudo bash tools/telephony-modem.sh --install-all
+
+# Or install individual components
+sudo bash tools/telephony-modem.sh --install-serial
+sudo bash tools/telephony-modem.sh --install-hylafax-client --fax-server 192.168.1.100
+sudo bash tools/telephony-modem.sh --install-asterisk --configure-asterisk
+bash tools/telephony-modem.sh --configure-dual-port
+
+# Test Conexant CX93010 AT commands or place a voice call (optional WAV playback via AT+VTX)
+python3 tools/cx93010_auto_dial.py --port /dev/ttyACM0 --at-test
+python3 tools/cx93010_auto_dial.py --port /dev/ttyACM0 --number 0912345678 --duration 15
+python3 tools/cx93010_auto_dial.py --port /dev/ttyACM1 --number 0912345678 --wav alert.wav
+```
+
+---
+
+## 3. Windows Setup (`windows/`)
+
+### Workstation Provisioning (`windows/setup-workstation.ps1`)
+Installs core development tools, browsers, utilities (via verified `winget` IDs), and sets up WSL2 + Ubuntu.
+
+```powershell
+# Run in an elevated PowerShell prompt for full app + WSL2 setup
+.\windows\setup-workstation.ps1
+
+# Preview commands only
+.\windows\setup-workstation.ps1 -DryRun
+
+# Install apps only (skip WSL2)
+.\windows\setup-workstation.ps1 -SkipWSL
+```
+
+### L2TP/IPsec VPN (`windows/setup-l2tp-vpn.ps1`)
+Prompts securely for the PSK so credentials are never hardcoded or stored in shell history.
+
+```powershell
+.\windows\setup-l2tp-vpn.ps1 -Name 'Home VPN' -ServerAddress 'vpn.example.com' -SplitTunnel -DisableHistory
+```
+
+---
+
+## 4. AWS Security Group Helper (`aws/configure-sg.sh`)
+
+Parameterizes EC2 Security Group changes and defaults the CIDR to your current public IP (`/32`) instead of exposing all ports to `0.0.0.0/0`.
+
+```bash
+# Open SSH (22) and Kubernetes API (6443) for your current public IP only
+bash aws/configure-sg.sh --group-id sg-0123456789abcdef0 --region ap-northeast-1 --preset k8s
+
+# Dry-run custom port
+bash aws/configure-sg.sh --group-id sg-0123456789abcdef0 --port 8080 --cidr 203.0.113.5/32 --dry-run
+```
+
+---
+
+## Migration from Legacy Files
+
+| Legacy File | Replaced By | Key Improvements |
+| :--- | :--- | :--- |
+| `fastinstall_k8s_RPi.sh` | `k8s/rpi-kubeadm.sh` & `k8s/install-k3s.sh` | Removed Python 2 / CentOS pip dump & dead `apt.kubernetes.io`; added `containerd` CRI, `pkgs.k8s.io` v1.37, `/boot/firmware/cmdline.txt` cgroup reboot check, and K3s support |
+| `fastserver_k8s_Server.sh` & `Server2.sh` | `k8s/debian-kubeadm.sh` | Deduplicated into one clean script; removed conflicting snap/microk8s/docker installs, duplicate `kubeadm init`, and hardcoded `scp` |
+| `fastserver_k8s_Server_CentOS.sh` | `k8s/rhel-kubeadm.sh` | Migrated from EOL CentOS 7 (`yum`) to Rocky/Alma/RHEL 9+ (`dnf`), fixed `systemd` cgroup driver, `pkgs.k8s.io` RPM repo, `firewalld`, and modern `control-plane` taint |
+| `ai_tools.sh` | `tools/ai-tools.sh` | Replaced placeholders and invalid `--break-system-packages` flags with verified official installers & `--only`/`--dry-run` options |
+| `win.ps` | `windows/setup-workstation.ps1` | Fixed `.ps1` extension, corrected winget IDs (`Git.Git`, `OpenJS.NodeJS.LTS`, `OpenVPNTechnologies.OpenVPNConnect`, `AnyDeskSoftwareGmbH.AnyDesk`, `pCloudAG.pCloudDrive`), fixed invalid `-ForegroundColor Windows` |
+| `Win_Shell_VPN_con.ps1` | `windows/setup-l2tp-vpn.ps1` | Fixed Unicode en-dash (`–HistorySaveStyle`), parameterized server/name, added secure PSK prompt |
+| `AWS.sh` | `aws/configure-sg.sh` | Removed hardcoded SG ID & unsafe `0.0.0.0/0` all-ports default; added presets, auto-detected `/32` CIDR, and idempotency |

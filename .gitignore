@@ -1,0 +1,22 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Logs & temporary files
+*.log
+*.tmp
+*.bak
+get-docker.sh
+
+# Sensitive / local configs
+.env
+.env.*
+kubeconfig
+*.kubeconfig
+admin.conf
+*.pem
+*.key
