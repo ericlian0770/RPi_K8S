@@ -18,6 +18,7 @@ RPi_K8S/
 │   ├── ai-tools.sh            # Official installers for Gemini CLI, Codex, OpenCode, Pi, OpenClaw, Antigravity, Vibe, Hermes, VS Code, Cline
 │   ├── ltfs-tape.sh           # LTFS build dependencies + SCSI/tape drive utilities (mt-st, sg3-utils, lsscsi, fuse3)
 │   ├── rpi-healthcheck.sh     # Non-destructive RPi healthcheck (power/throttling, cgroups, APT, USB SDR/Modem/Tape, offline data)
+│   ├── rpi-led-heartbeat.sh   # Raspberry Pi onboard ACT/PWR LED heartbeat, stealth & restore manager (live + config.txt)
 │   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps, Kiwix ZIMs & OpenWrt flasher
 │   ├── survival-board/        # Zero-dependency offline emergency HTML portal (auto-deployed to lighttpd)
 │   ├── telephony-modem.sh     # Conexant CX93010 Serial, HylaFAX (Server/Client/Dual-Port), mgetty-voice & Asterisk PJSIP PBX
@@ -206,6 +207,24 @@ bash tools/telephony-modem.sh --configure-dual-port
 python3 tools/cx93010_auto_dial.py --port /dev/ttyACM0 --at-test
 python3 tools/cx93010_auto_dial.py --port /dev/ttyACM0 --number 0912345678 --duration 15
 python3 tools/cx93010_auto_dial.py --port /dev/ttyACM1 --number 0912345678 --wav alert.wav
+```
+
+### Raspberry Pi Heartbeat LED (`tools/rpi-led-heartbeat.sh`)
+
+Configures the onboard ACT/PWR LEDs to Linux kernel `heartbeat` (live via `/sys/class/leds` + persistent in `/boot/firmware/config.txt` or `/boot/config.txt`), or switches to `--stealth` (dark mode) / `--restore` (defaults).
+
+```bash
+# Check current live LED triggers & config.txt settings (no sudo)
+bash tools/rpi-led-heartbeat.sh --status
+
+# Enable green ACT heartbeat LED immediately + persist across reboots
+sudo bash tools/rpi-led-heartbeat.sh --enable
+
+# Dark / off-grid stealth mode (disable both ACT and PWR LEDs)
+sudo bash tools/rpi-led-heartbeat.sh --stealth
+
+# Restore default Raspberry Pi OS LED behavior (ACT=mmc0, PWR=default-on)
+sudo bash tools/rpi-led-heartbeat.sh --restore
 ```
 
 ---

@@ -63,6 +63,15 @@ check_system() {
         mc="$(cat /sys/class/thermal/thermal_zone0/temp)"
         info "CPU Temperature: $((mc / 1000)).$(((mc % 1000) / 100))'C"
     fi
+
+    for led_path in /sys/class/leds/ACT /sys/class/leds/led0 /sys/class/leds/PWR /sys/class/leds/led1; do
+        if [[ -r "${led_path}/trigger" ]]; then
+            local led_name trig
+            led_name="$(basename "${led_path}")"
+            trig="$(grep -oE '\[[^]]+\]' "${led_path}/trigger" | tr -d '[]' || echo unknown)"
+            info "LED ${led_name} trigger: [${trig}]"
+        fi
+    done
 }
 
 check_resources() {
