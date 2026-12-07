@@ -1,0 +1,63 @@
+name: Lint & Syntax Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Unix LF line endings on shell and Python scripts
+        run: |
+          bad_files=()
+          while IFS= read -r -d '' f; do
+            if grep -q $'\r' "$f"; then
+              bad_files+=("$f")
+            fi
+          done < <(find . -path ./.git -prune -o \( -name '*.sh' -o -name '*.py' \) -print0)
+          if [ "${#bad_files[@]}" -gt 0 ]; then
+            echo "CRLF line endings found in:"
+            printf '  %s\n' "${bad_files[@]}"
+            exit 1
+          fi
+          echo "All .sh and .py files use LF line endings."
+
+      - name: Bash syntax check (bash -n)
+        run: |
+          while IFS= read -r -d '' f; do
+            bash -n "$f"
+            echo "bash -n OK: $f"
+          done < <(find . -path ./.git -prune -o -name '*.sh' -print0)
+
+      - name: ShellCheck (syntax & error checks)
+        run: |
+          mapfile -d '' sh_files < <(find . -path ./.git -prune -o -name '*.sh' -print0)
+          shellcheck -x --severity=error "${sh_files[@]}"
+
+      - name: Python syntax check (py_compile)
+        run: |
+          while IFS= read -r -d '' f; do
+            python3 -m py_compile "$f"
+            echo "py_compile OK: $f"
+          done < <(find . -path ./.git -prune -o -name '*.py' -print0)
+
+      - name: PowerShell AST syntax check
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path windows -Filter '*.ps1'
+          foreach ($f in $files) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              Write-Error "PowerShell parse errors in $($f.FullName): $($errors | Out-String)"
+              exit 1
+            }
+            Write-Host "PowerShell AST OK: $($f.Name)"
+          }

@@ -114,7 +114,9 @@ MAP_APPS_PKGS=(
 )
 
 MAP_SELECT=""
+ZIM_SELECT=""
 CONVERT_PBF=""
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
     cat <<EOF
@@ -133,6 +135,7 @@ Options:
   --install-map-apps    Install Offline Map Viewers & Converters (navit, maptool, qgis, marble, qmapshack, viking, Cruiser Desktop + Elevate)
   --download-cruiser    Download Cruiser Desktop (Mapsforge .map viewer) + Elevate theme into ~/offline_maps/cruiser (no sudo)
   --download-maps <id>  Download offline maps into ~/offline_maps (tw-pbf|jp-pbf|tw-map|jp-map|all-tw|all)
+  --download-zim <id>   Download latest Kiwix ZIM archive into ~/zim_data (zh-med|en-med|zh-wiki|ifixit|appropedia|wikivoyage|essentials)
   --convert-navit <pbf> Convert a Geofabrik .osm.pbf file into a Navit .bin routing map using maptool
   --configure-swap      Configure 2048 MB swap only
   --start-kiwix         Start kiwix-serve daemon on port 8080 for *.zim files in ~/zim_data
@@ -370,6 +373,9 @@ EOF
 
     # (J) Local offline survival bulletin board & IRC service
     run_cmd "${SUDO[@]}" mkdir -p /var/www/html/survival_board
+    if [[ -f "${SCRIPT_DIR}/survival-board/index.html" ]]; then
+        run_cmd "${SUDO[@]}" cp "${SCRIPT_DIR}/survival-board/index.html" /var/www/html/survival_board/index.html
+    fi
     run_cmd "${SUDO[@]}" chown -R www-data:www-data /var/www/html/survival_board
     run_cmd "${SUDO[@]}" chmod 775 /var/www/html/survival_board
     run_cmd "${SUDO[@]}" systemctl enable --now lighttpd || true
@@ -517,6 +523,27 @@ fetch_latest_zim() {
     echo -e "${GREEN}Saved: ${ZIM_DIR}/${filename}${NC}"
 }
 
+download_zim_by_id() {
+    local id="$1"
+    ensure_dirs
+    case "${id}" in
+        zh-med)     fetch_latest_zim "https://download.kiwix.org/zim/wikipedia/" "wikipedia_zh_medicine_maxi_" "Wikipedia Medicine (ZH)" ;;
+        en-med)     fetch_latest_zim "https://download.kiwix.org/zim/wikipedia/" "wikipedia_en_medicine_maxi_" "Wikipedia Medicine (EN)" ;;
+        zh-wiki)    fetch_latest_zim "https://download.kiwix.org/zim/wikipedia/" "wikipedia_zh_all_mini_" "Wikipedia ZH Mini" ;;
+        ifixit)     fetch_latest_zim "https://download.kiwix.org/zim/ifixit/" "ifixit_en_all_" "iFixit Repair Guides" ;;
+        appropedia) fetch_latest_zim "https://download.kiwix.org/zim/other/" "appropedia_en_all_maxi_" "Appropedia Off-Grid Tech" ;;
+        wikivoyage) fetch_latest_zim "https://download.kiwix.org/zim/wikivoyage/" "wikivoyage_en_all_maxi_" "Wikivoyage Offline Guide" ;;
+        essentials)
+            download_zim_by_id zh-med
+            download_zim_by_id appropedia
+            ;;
+        *)
+            echo -e "${RED}Invalid ZIM ID '${id}'. Valid: zh-med, en-med, zh-wiki, ifixit, appropedia, wikivoyage, essentials${NC}"
+            return 1
+            ;;
+    esac
+}
+
 download_zim_library() {
     ensure_dirs
     echo -e "\n${CYAN}=== Kiwix Offline Knowledge Base (.zim) Downloader ===${NC}"
@@ -526,16 +553,18 @@ download_zim_library() {
     echo "4) iFixit Repair Guides (離線硬體/家電維修手冊 - ifixit_en_all)"
     echo "5) Appropedia Off-Grid Tech (水淨化/太陽能/防災工程 - appropedia_en_all_maxi)"
     echo "6) Wikivoyage Offline World Guide (離線地理/交通/急救指南 - wikivoyage_en_all_maxi)"
+    echo "7) Essentials bundle (中文醫療百科 + Appropedia 防災工程)"
     echo "0) Back to main menu"
-    read -r -p "Select ZIM archive [0-6]: " zchoice
+    read -r -p "Select ZIM archive [0-7]: " zchoice
 
     case "${zchoice}" in
-        1) fetch_latest_zim "https://download.kiwix.org/zim/wikipedia/" "wikipedia_zh_medicine_maxi_" "Wikipedia Medicine (ZH)" ;;
-        2) fetch_latest_zim "https://download.kiwix.org/zim/wikipedia/" "wikipedia_en_medicine_maxi_" "Wikipedia Medicine (EN)" ;;
-        3) fetch_latest_zim "https://download.kiwix.org/zim/wikipedia/" "wikipedia_zh_all_mini_" "Wikipedia ZH Mini" ;;
-        4) fetch_latest_zim "https://download.kiwix.org/zim/ifixit/" "ifixit_en_all_" "iFixit Repair Guides" ;;
-        5) fetch_latest_zim "https://download.kiwix.org/zim/other/" "appropedia_en_all_maxi_" "Appropedia Off-Grid Tech" ;;
-        6) fetch_latest_zim "https://download.kiwix.org/zim/wikivoyage/" "wikivoyage_en_all_maxi_" "Wikivoyage Offline Guide" ;;
+        1) download_zim_by_id zh-med ;;
+        2) download_zim_by_id en-med ;;
+        3) download_zim_by_id zh-wiki ;;
+        4) download_zim_by_id ifixit ;;
+        5) download_zim_by_id appropedia ;;
+        6) download_zim_by_id wikivoyage ;;
+        7) download_zim_by_id essentials ;;
         0) return 0 ;;
         *) echo -e "${RED}Invalid selection.${NC}"; return 1 ;;
     esac
@@ -747,6 +776,7 @@ parse_args() {
             --install-map-apps)    MODE="install-map-apps"; shift ;;
             --download-cruiser)    MODE="download-cruiser"; shift ;;
             --download-maps)       MODE="download-maps"; MAP_SELECT="$2"; shift 2 ;;
+            --download-zim)        MODE="download-zim"; ZIM_SELECT="$2"; shift 2 ;;
             --convert-navit)       MODE="convert-navit"; CONVERT_PBF="$2"; shift 2 ;;
             --configure-swap)      MODE="configure-swap"; shift ;;
             --start-kiwix)         MODE="start-kiwix"; shift ;;
@@ -821,6 +851,7 @@ main() {
         install-map-apps)    install_map_apps ;;
         download-cruiser)    download_cruiser_desktop ;;
         download-maps)       download_map_by_id "${MAP_SELECT}" ;;
+        download-zim)        download_zim_by_id "${ZIM_SELECT}" ;;
         convert-navit)       convert_pbf_to_navit "${CONVERT_PBF}" ;;
         configure-swap)      configure_swap ;;
         start-kiwix)         start_kiwix ;;

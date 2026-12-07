@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RPi Off-Grid Survival &amp; RF Portal</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #182028;
+      --border: #2a3642;
+      --text: #e6edf3;
+      --muted: #9aa7b4;
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+    header {
+      max-width: 1040px;
+      margin: 0 auto 20px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; color: var(--accent); }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin: 0; }
+    main {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    section.wide { grid-column: 1 / -1; }
+    h2 { margin: 0 0 10px; font-size: 1.08rem; color: var(--ok); }
+    .btn-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    a.btn {
+      display: inline-block;
+      padding: 8px 12px;
+      background: #1f2b37;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      text-decoration: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    a.btn:hover { background: #263646; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--warn); }
+    code {
+      background: #10161c;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.86rem;
+      color: #7dd3fc;
+    }
+    ul { margin: 0; padding-left: 18px; font-size: 0.9rem; }
+    li { margin-bottom: 4px; }
+    footer {
+      max-width: 1040px;
+      margin: 20px auto 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>RPi Off-Grid Survival &amp; RF Portal</h1>
+    <p class="subtitle">100% 離線緊急通訊、知識庫與無線電頻率速查入口（無需外部網路）</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>本地離線服務 (Local Services)</h2>
+      <div class="btn-grid" style="margin-bottom: 12px;">
+        <a class="btn" id="link-kiwix" href="#">Kiwix 離線百科 (:8080)</a>
+        <a class="btn" id="link-syncthing" href="#">Syncthing 區域同步 (:8384)</a>
+      </div>
+      <ul>
+        <li><strong>IRC 本地聊天 (ngircd):</strong> <code id="irc-addr">host:6667</code> (頻道 <code>#emergency</code>)</li>
+        <li><strong>Mumble 本地語音 (PTT):</strong> <code id="mumble-addr">host:64738</code></li>
+        <li><strong>離線地圖目錄:</strong> <code>~/offline_maps/</code> (Cruiser / QGIS / Navit)</li>
+        <li><strong>離線 ZIM 知識庫:</strong> <code>~/zim_data/</code></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>飲水淨化與基礎急救速查</h2>
+      <ul>
+        <li><strong>煮沸消毒：</strong> 滾沸至少 <code>1 分鐘</code>（海拔 &gt; 2000m 需 <code>3 分鐘</code>）。</li>
+        <li><strong>漂白水消毒（無香精 5–6% 次氯酸鈉）：</strong> 清澈水每 <code>1 公升</code> 加 <code>2 滴</code>（混濁水先過濾並加倍），靜置 <code>30 分鐘</code>。</li>
+        <li><strong>失溫與創傷：</strong> 優先止血（加壓 / 止血帶標記時間）→ 隔離地面防失溫 → 維持呼吸道暢通。</li>
+        <li><strong>求救 3-3-3 原則：</strong> 任何哨音、手電筒或敲擊以「3 下短間隔」重複皆為國際通用求救訊號。</li>
+      </ul>
+    </section>
+
+    <section class="wide">
+      <h2>台灣 / 日本 / 國際緊急無線電與 SDR 常用頻率</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用途 / 頻道</th>
+            <th>頻率 (MHz)</th>
+            <th>調變模式</th>
+            <th>備註</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>國際航空遇險</td><td><code>121.500</code></td><td>AM</td><td>民用緊急求救與 ELT 信標</td></tr>
+          <tr><td>國際海事 VHF Ch 16</td><td><code>156.800</code></td><td>NFM</td><td>海難遇險呼叫與守聽頻道</td></tr>
+          <tr><td>台灣業餘無線電 VHF 呼叫 / 緊急</td><td><code>145.000</code></td><td>FM</td><td>2m 波段呼叫頻道（UHF: <code>431.000</code>）</td></tr>
+          <tr><td>台灣 APRS 封包定位</td><td><code>144.640</code></td><td>AFSK 1200</td><td>Direwolf / Xastir 數位位置回報</td></tr>
+          <tr><td>日本 APRS 封包定位</td><td><code>144.660</code></td><td>AFSK 1200</td><td>日本 2m APRS 通用頻率</td></tr>
+          <tr><td>台灣免執照 FRS 對講機 (14CH)</td><td><code>467.5125 – 467.6750</code></td><td>NFM</td><td>12.5 kHz 步進，市面常見低功率手扒雞</td></tr>
+          <tr><td>Meshtastic LoRa (台灣 / 日本)</td><td><code>920.0 – 925.0</code></td><td>LoRa</td><td>台灣 <code>TW</code> / 日本 <code>JP</code> 區域設定</td></tr>
+          <tr><td>ISM 氣象站 / 感測器 (rtl_433)</td><td><code>433.920 / 915.000</code></td><td>OOK / FSK</td><td>搭配 <code>rtl_433</code> 讀取環境溫溼度感測器</td></tr>
+          <tr><td>船舶 AIS / 航空 ADS-B</td><td><code>161.975, 162.025 / 1090.0</code></td><td>GMSK / PPM</td><td>搭配 <code>readsb</code> 追蹤周邊航機</td></tr>
+          <tr><td>NOAA 氣象衛星 APT</td><td><code>137.100 / 137.620 / 137.9125</code></td><td>WFM (34 kHz)</td><td>過境接收即時衛星雲圖</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="wide">
+      <h2>摩斯密碼 (SOS) 與北約字母發音表</h2>
+      <p style="margin: 0 0 8px;"><strong>SOS 求救：</strong> <code>· · ·  — — —  · · ·</code></p>
+      <p style="margin: 0; font-size: 0.88rem; color: var(--muted);">
+        <strong>A</strong>lfa · <strong>B</strong>ravo · <strong>C</strong>harlie · <strong>D</strong>elta · <strong>E</strong>cho · <strong>F</strong>oxtrot · <strong>G</strong>olf · <strong>H</strong>otel · <strong>I</strong>ndia · <strong>J</strong>uliett · <strong>K</strong>ilo · <strong>L</strong>ima · <strong>M</strong>ike · <strong>N</strong>ovember · <strong>O</strong>scar · <strong>P</strong>apa · <strong>Q</strong>uebec · <strong>R</strong>omeo · <strong>S</strong>ierra · <strong>T</strong>ango · <strong>U</strong>niform · <strong>V</strong>ictor · <strong>W</strong>hiskey · <strong>X</strong>-ray · <strong>Y</strong>ankee · <strong>Z</strong>ulu
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    RPi_K8S Off-Grid Survival Hub — Served locally by lighttpd
+  </footer>
+
+  <script>
+    (function () {
+      var host = window.location.hostname || "127.0.0.1";
+      document.getElementById("link-kiwix").href = "http://" + host + ":8080/";
+      document.getElementById("link-syncthing").href = "http://" + host + ":8384/";
+      document.getElementById("irc-addr").textContent = host + ":6667";
+      document.getElementById("mumble-addr").textContent = host + ":64738";
+    })();
+  </script>
+</body>
+</html>

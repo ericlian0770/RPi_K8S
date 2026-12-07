@@ -6,6 +6,8 @@ Modernized, idempotent automation scripts for building **Raspberry Pi & Linux Ku
 
 ```text
 RPi_K8S/
+├── setup.sh                   # Unified interactive launcher for all toolkits
+├── .github/workflows/ci.yml   # Automated CI: LF check, bash -n, ShellCheck, py_compile, PowerShell AST
 ├── k8s/
 │   ├── common.sh              # Shared helpers (swap, sysctl, containerd, RPi cgroups, kubeconfig, Flannel CNI)
 │   ├── rpi-kubeadm.sh         # Raspberry Pi OS (Bookworm/Trixie) & Ubuntu on RPi kubeadm setup
@@ -15,7 +17,9 @@ RPi_K8S/
 ├── tools/
 │   ├── ai-tools.sh            # Official installers for Gemini CLI, Codex, OpenCode, Pi, OpenClaw, Antigravity, Vibe, Hermes, VS Code, Cline
 │   ├── ltfs-tape.sh           # LTFS build dependencies + SCSI/tape drive utilities (mt-st, sg3-utils, lsscsi, fuse3)
-│   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps & OpenWrt flasher
+│   ├── rpi-healthcheck.sh     # Non-destructive RPi healthcheck (power/throttling, cgroups, APT, USB SDR/Modem/Tape, offline data)
+│   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps, Kiwix ZIMs & OpenWrt flasher
+│   ├── survival-board/        # Zero-dependency offline emergency HTML portal (auto-deployed to lighttpd)
 │   ├── telephony-modem.sh     # Conexant CX93010 Serial, HylaFAX (Server/Client/Dual-Port), mgetty-voice & Asterisk PJSIP PBX
 │   └── cx93010_auto_dial.py   # Python pyserial CX93010 voice auto-dialer, AT tester & WAV (AT+VTX) streamer
 ├── windows/
@@ -28,6 +32,16 @@ RPi_K8S/
 ```
 
 ---
+
+## Quickstart
+
+```bash
+# Run unified launcher menu
+bash setup.sh
+
+# Run non-destructive system & readiness healthcheck (no sudo needed)
+bash tools/rpi-healthcheck.sh
+```
 
 ## 1. Kubernetes Setup (`k8s/`)
 

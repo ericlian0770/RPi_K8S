@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Unified interactive launcher for the RPi_K8S automation repository.
+
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+CYAN='\033[1;36m'
+BOLD='\033[1m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+NC='\033[0m'
+
+usage() {
+    cat <<EOF
+Usage: $0 [COMMAND]
+
+Unified entrypoint for RPi_K8S toolkits. Run with no arguments for the interactive menu.
+
+Commands:
+  health      Run Raspberry Pi / Linux healthcheck & readiness diagnostic (no sudo)
+  survival    Launch Off-Grid Survival, RF, Maps & Kiwix hub menu
+  k3s         Show K3s installer usage
+  kubeadm     Show Raspberry Pi kubeadm installer usage
+  ai          List available AI coding CLIs & agents
+  ltfs        Check LTFS / SCSI tape drive status
+  telephony   Check Conexant CX93010 modem, HylaFAX & Asterisk status
+  -h, --help  Show this help message
+EOF
+}
+
+if [[ $# -gt 0 ]]; then
+    case "$1" in
+        health)    exec bash "${REPO_DIR}/tools/rpi-healthcheck.sh" ;;
+        survival)  exec bash "${REPO_DIR}/tools/rpi-survival-rf.sh" ;;
+        k3s)       exec bash "${REPO_DIR}/k8s/install-k3s.sh" --help ;;
+        kubeadm)   exec bash "${REPO_DIR}/k8s/rpi-kubeadm.sh" --help ;;
+        ai)        exec bash "${REPO_DIR}/tools/ai-tools.sh" --list ;;
+        ltfs)      exec bash "${REPO_DIR}/tools/ltfs-tape.sh" --status ;;
+        telephony) exec bash "${REPO_DIR}/tools/telephony-modem.sh" --status ;;
+        -h|--help) usage; exit 0 ;;
+        *)         printf '%bUnknown command: %s%b\n' "${RED}" "$1" "${NC}" >&2; usage; exit 1 ;;
+    esac
+fi
+
+while true; do
+    printf "\n${CYAN}==========================================================${NC}\n"
+    printf "${CYAN}${BOLD}               RPi_K8S Unified Setup Launcher             ${NC}\n"
+    printf "${CYAN}==========================================================${NC}\n"
+    echo " 1) System Healthcheck & Readiness Diagnostic (no sudo)"
+    echo " 2) Off-Grid Survival, RF, Offline Maps & Kiwix Hub"
+    echo " 3) Kubernetes: Lightweight K3s (help / flags)"
+    echo " 4) Kubernetes: kubeadm for Raspberry Pi OS (help / flags)"
+    echo " 5) AI Coding CLIs & Agents (list available tools)"
+    echo " 6) LTFS & SCSI Tape Drive Status"
+    echo " 7) Conexant CX93010 Modem, HylaFAX & Asterisk Status"
+    echo " 0) Exit"
+    printf "${CYAN}----------------------------------------------------------${NC}\n"
+    read -r -p "Select option [0-7]: " choice
+
+    case "${choice}" in
+        1) bash "${REPO_DIR}/tools/rpi-healthcheck.sh" || true ;;
+        2) bash "${REPO_DIR}/tools/rpi-survival-rf.sh" || true ;;
+        3) bash "${REPO_DIR}/k8s/install-k3s.sh" --help ;;
+        4) bash "${REPO_DIR}/k8s/rpi-kubeadm.sh" --help ;;
+        5) bash "${REPO_DIR}/tools/ai-tools.sh" --list ;;
+        6) bash "${REPO_DIR}/tools/ltfs-tape.sh" --status || true ;;
+        7) bash "${REPO_DIR}/tools/telephony-modem.sh" --status || true ;;
+        0) echo "Bye."; exit 0 ;;
+        *) printf '%bInvalid choice.%b\n' "${YELLOW}" "${NC}" ;;
+    esac
+done
