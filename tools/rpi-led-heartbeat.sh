@@ -42,14 +42,15 @@ Actions:
   --status                 Show current live LED triggers, config.txt dtparam, and systemd unit (no sudo)
 
 Options:
-  --led <act|pwr>          Target LED for --enable (default: act)
+  --led <act|pwr|both>     Target LED for --enable: act (green), pwr (red), or both (default: act)
   --trigger <NAME>         Kernel LED trigger: heartbeat, mmc0, default-on, none, cpu, timer (default: heartbeat)
   --temp-only              Apply live via sysfs only (do not edit config.txt)
   --dry-run                Print planned changes without modifying the system
   -h, --help               Show this help message
 
 Examples:
-  sudo $0 --enable --install-service             # Heartbeat live + config.txt + systemd auto-start on boot
+  sudo $0 --enable --install-service             # Green ACT heartbeat live + config.txt + systemd boot service
+  sudo $0 --led both --install-service           # BOTH red (PWR) + green (ACT) heartbeat live + boot service
   sudo $0 --led pwr --trigger default-on         # Keep red PWR LED solid on
   sudo $0 --stealth --install-service            # Turn off both LEDs automatically on every boot
   sudo $0 --restore --remove-service             # Restore defaults and remove systemd service
@@ -283,8 +284,8 @@ parse_args() {
     done
 
     case "${TARGET_LED}" in
-        act|pwr) ;;
-        *) log_error "Invalid --led '${TARGET_LED}'. Use 'act' or 'pwr'."; exit 1 ;;
+        act|pwr|both) ;;
+        *) log_error "Invalid --led '${TARGET_LED}'. Use 'act', 'pwr', or 'both'."; exit 1 ;;
     esac
 }
 
@@ -300,13 +301,23 @@ main() {
             ;;
         enable)
             require_root_if_needed
-            apply_live_trigger "${TARGET_LED}" "${TRIGGER}"
-            persist_config_dtparam "${TARGET_LED}" "${TRIGGER}"
-            if [[ "${INSTALL_SERVICE}" == "true" ]]; then
-                if [[ "${TARGET_LED}" == "act" ]]; then
-                    install_systemd_service "${TRIGGER}" ""
-                else
-                    install_systemd_service "heartbeat" "${TRIGGER}"
+            if [[ "${TARGET_LED}" == "both" ]]; then
+                apply_live_trigger "act" "${TRIGGER}"
+                persist_config_dtparam "act" "${TRIGGER}"
+                apply_live_trigger "pwr" "${TRIGGER}"
+                persist_config_dtparam "pwr" "${TRIGGER}"
+                if [[ "${INSTALL_SERVICE}" == "true" ]]; then
+                    install_systemd_service "${TRIGGER}" "${TRIGGER}"
+                fi
+            else
+                apply_live_trigger "${TARGET_LED}" "${TRIGGER}"
+                persist_config_dtparam "${TARGET_LED}" "${TRIGGER}"
+                if [[ "${INSTALL_SERVICE}" == "true" ]]; then
+                    if [[ "${TARGET_LED}" == "act" ]]; then
+                        install_systemd_service "${TRIGGER}" ""
+                    else
+                        install_systemd_service "heartbeat" "${TRIGGER}"
+                    fi
                 fi
             fi
             ;;

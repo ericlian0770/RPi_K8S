@@ -220,6 +220,9 @@ bash tools/rpi-led-heartbeat.sh --status
 # Enable green ACT heartbeat LED immediately + persist in config.txt + systemd boot service
 sudo bash tools/rpi-led-heartbeat.sh --enable --install-service
 
+# Enable BOTH red (PWR) + green (ACT) heartbeat LEDs live + on boot
+sudo bash tools/rpi-led-heartbeat.sh --led both --install-service
+
 # Dark / off-grid stealth mode (disable both ACT and PWR LEDs)
 sudo bash tools/rpi-led-heartbeat.sh --stealth
 
