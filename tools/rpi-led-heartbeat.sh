@@ -17,7 +17,9 @@ ACTION="enable"
 TARGET_LED="act"
 TRIGGER="heartbeat"
 PERSIST="true"
+INSTALL_SERVICE="false"
 DRY_RUN="false"
+SERVICE_PATH="/etc/systemd/system/rpi-led-heartbeat.service"
 
 log_info()    { printf '%b[INFO]%b  %s\n' "${CYAN}" "${NC}" "$*"; }
 log_warn()    { printf '%b[WARN]%b  %s\n' "${YELLOW}" "${NC}" "$*" >&2; }
@@ -33,9 +35,11 @@ both live via /sys/class/leds and persistently via config.txt.
 
 Actions:
   --enable                 Apply trigger to LED (default: ACT -> heartbeat)
+  --install-service        Also install & enable rpi-led-heartbeat.service (systemd auto-start on boot)
+  --remove-service         Disable and remove rpi-led-heartbeat.service
   --restore                Restore default LED behavior (ACT -> mmc0, PWR -> default-on)
   --stealth                Turn OFF both ACT and PWR LEDs (trigger=none, dark/off-grid mode)
-  --status                 Show current live LED triggers and config.txt dtparam settings (no sudo)
+  --status                 Show current live LED triggers, config.txt dtparam, and systemd unit (no sudo)
 
 Options:
   --led <act|pwr>          Target LED for --enable (default: act)
@@ -45,11 +49,11 @@ Options:
   -h, --help               Show this help message
 
 Examples:
-  sudo $0                                        # Set ACT LED to heartbeat (live + persistent)
+  sudo $0 --enable --install-service             # Heartbeat live + config.txt + systemd auto-start on boot
   sudo $0 --led pwr --trigger default-on         # Keep red PWR LED solid on
-  sudo $0 --stealth                              # Turn off both LEDs (stealth / battery saving)
-  sudo $0 --restore                              # Restore Raspberry Pi OS default LED behavior
-  $0 --status                                    # Check current LED status without sudo
+  sudo $0 --stealth --install-service            # Turn off both LEDs automatically on every boot
+  sudo $0 --restore --remove-service             # Restore defaults and remove systemd service
+  $0 --status                                    # Check current LED & service status without sudo
 EOF
 }
 
@@ -172,10 +176,63 @@ persist_config_dtparam() {
 
     if grep -Eq "^[[:space:]]*#?[[:space:]]*dtparam=${key}=" "${cfg_file}"; then
         sed -ri "s|^[[:space:]]*#?[[:space:]]*dtparam=${key}=.*|dtparam=${key}=${trig}|" "${cfg_file}"
-    else
+    elif grep -Eq '^\[all\][[:space:]]*$' "${cfg_file}"; then
         printf '\n# Configured by RPi_K8S tools/rpi-led-heartbeat.sh\ndtparam=%s=%s\n' "${key}" "${trig}" >> "${cfg_file}"
+    else
+        printf '\n[all]\n# Configured by RPi_K8S tools/rpi-led-heartbeat.sh\ndtparam=%s=%s\n' "${key}" "${trig}" >> "${cfg_file}"
     fi
     log_success "Persisted dtparam=${key}=${trig} in ${cfg_file}."
+}
+
+install_systemd_service() {
+    local act_trig="$1"
+    local pwr_trig="${2:-}"
+
+    local exec_cmd="modprobe ledtrig_heartbeat 2>/dev/null || true; "
+    exec_cmd+="for d in /sys/class/leds/ACT /sys/class/leds/led0; do [ -w \"\$d/trigger\" ] && echo ${act_trig} > \"\$d/trigger\" && ([ \"${act_trig}\" != \"none\" ] || echo 0 > \"\$d/brightness\") && break; done"
+    if [[ -n "${pwr_trig}" ]]; then
+        exec_cmd+="; for d in /sys/class/leds/PWR /sys/class/leds/led1; do [ -w \"\$d/trigger\" ] && echo ${pwr_trig} > \"\$d/trigger\" && ([ \"${pwr_trig}\" != \"none\" ] || echo 0 > \"\$d/brightness\") && break; done"
+    fi
+
+    if [[ "${DRY_RUN}" == "true" ]]; then
+        printf '[DRY-RUN] Write %s (ACT=%s%s) and run systemctl enable --now rpi-led-heartbeat.service\n' \
+            "${SERVICE_PATH}" "${act_trig}" "${pwr_trig:+, PWR=${pwr_trig}}"
+        return 0
+    fi
+
+    cat <<EOF > "${SERVICE_PATH}"
+[Unit]
+Description=Configure Raspberry Pi Onboard LED Heartbeat Trigger
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash -c '${exec_cmd}'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    chmod 644 "${SERVICE_PATH}"
+    systemctl daemon-reload
+    systemctl enable --now rpi-led-heartbeat.service
+    log_success "Enabled systemd boot service: ${SERVICE_PATH}"
+}
+
+remove_systemd_service() {
+    if [[ "${DRY_RUN}" == "true" ]]; then
+        printf '[DRY-RUN] Disable and remove %s\n' "${SERVICE_PATH}"
+        return 0
+    fi
+    if [[ -f "${SERVICE_PATH}" ]]; then
+        systemctl disable --now rpi-led-heartbeat.service 2>/dev/null || true
+        rm -f "${SERVICE_PATH}"
+        systemctl daemon-reload
+        log_success "Removed ${SERVICE_PATH}."
+    else
+        log_info "Systemd service ${SERVICE_PATH} is not installed."
+    fi
 }
 
 show_status() {
@@ -196,21 +253,32 @@ show_status() {
         printf '\nConfig (%s):\n' "${cfg_file}"
         grep -E '^[[:space:]]*dtparam=(act|pwr)_led_trigger=' "${cfg_file}" | sed 's/^/  /' || echo "  (no act/pwr_led_trigger dtparam set)"
     fi
+
+    printf '\nSystemd service (rpi-led-heartbeat.service):\n'
+    if [[ -f "${SERVICE_PATH}" ]]; then
+        printf '  enabled=%s, active=%s\n' \
+            "$(systemctl is-enabled rpi-led-heartbeat.service 2>/dev/null || echo unknown)" \
+            "$(systemctl is-active rpi-led-heartbeat.service 2>/dev/null || echo unknown)"
+    else
+        echo "  not installed (run with --install-service to add boot-time systemd unit)"
+    fi
 }
 
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --enable)    ACTION="enable"; shift ;;
-            --restore)   ACTION="restore"; shift ;;
-            --stealth)   ACTION="stealth"; shift ;;
-            --status)    ACTION="status"; shift ;;
-            --led)       TARGET_LED="${2,,}"; shift 2 ;;
-            --trigger)   TRIGGER="$2"; shift 2 ;;
-            --temp-only) PERSIST="false"; shift ;;
-            --dry-run)   DRY_RUN="true"; shift ;;
-            -h|--help)   usage; exit 0 ;;
-            *)           log_error "Unknown option: $1"; usage; exit 1 ;;
+            --enable)          ACTION="enable"; shift ;;
+            --install-service) INSTALL_SERVICE="true"; shift ;;
+            --remove-service)  ACTION="remove-service"; shift ;;
+            --restore)         ACTION="restore"; shift ;;
+            --stealth)         ACTION="stealth"; shift ;;
+            --status)          ACTION="status"; shift ;;
+            --led)             TARGET_LED="${2,,}"; shift 2 ;;
+            --trigger)         TRIGGER="$2"; shift 2 ;;
+            --temp-only)       PERSIST="false"; shift ;;
+            --dry-run)         DRY_RUN="true"; shift ;;
+            -h|--help)         usage; exit 0 ;;
+            *)                 log_error "Unknown option: $1"; usage; exit 1 ;;
         esac
     done
 
@@ -226,10 +294,21 @@ main() {
         status)
             show_status
             ;;
+        remove-service)
+            require_root_if_needed
+            remove_systemd_service
+            ;;
         enable)
             require_root_if_needed
             apply_live_trigger "${TARGET_LED}" "${TRIGGER}"
             persist_config_dtparam "${TARGET_LED}" "${TRIGGER}"
+            if [[ "${INSTALL_SERVICE}" == "true" ]]; then
+                if [[ "${TARGET_LED}" == "act" ]]; then
+                    install_systemd_service "${TRIGGER}" ""
+                else
+                    install_systemd_service "heartbeat" "${TRIGGER}"
+                fi
+            fi
             ;;
         restore)
             require_root_if_needed
@@ -237,6 +316,7 @@ main() {
             persist_config_dtparam "act" "mmc0"
             apply_live_trigger "pwr" "default-on"
             persist_config_dtparam "pwr" "default-on"
+            remove_systemd_service
             ;;
         stealth)
             require_root_if_needed
@@ -244,6 +324,9 @@ main() {
             persist_config_dtparam "act" "none"
             apply_live_trigger "pwr" "none"
             persist_config_dtparam "pwr" "none"
+            if [[ "${INSTALL_SERVICE}" == "true" ]]; then
+                install_systemd_service "none" "none"
+            fi
             ;;
     esac
 }

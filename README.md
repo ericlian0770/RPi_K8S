@@ -217,8 +217,8 @@ Configures the onboard ACT/PWR LEDs to Linux kernel `heartbeat` (live via `/sys/
 # Check current live LED triggers & config.txt settings (no sudo)
 bash tools/rpi-led-heartbeat.sh --status
 
-# Enable green ACT heartbeat LED immediately + persist across reboots
-sudo bash tools/rpi-led-heartbeat.sh --enable
+# Enable green ACT heartbeat LED immediately + persist in config.txt + systemd boot service
+sudo bash tools/rpi-led-heartbeat.sh --enable --install-service
 
 # Dark / off-grid stealth mode (disable both ACT and PWR LEDs)
 sudo bash tools/rpi-led-heartbeat.sh --stealth
