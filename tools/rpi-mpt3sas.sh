@@ -23,7 +23,7 @@ fi
 KVER="$(uname -r)"
 KMAJOR_MINOR="$(printf '%s' "${KVER}" | sed -E 's/^([0-9]+\.[0-9]+).*/\1/')"
 KBUILD_DIR="/lib/modules/${KVER}/build"
-EXTRA_DIR="/lib/modules/${KVER}/extra/mpt3sas"
+EXTRA_DIR="/lib/modules/${KVER}/updates/mpt3sas"
 RPI_LINUX_REPO="${RPI_LINUX_REPO:-https://github.com/raspberrypi/linux.git}"
 RPI_LINUX_BRANCH="${RPI_LINUX_BRANCH:-rpi-${KMAJOR_MINOR}.y}"
 
@@ -31,6 +31,7 @@ ACTION="install"
 ENABLE_PCIE="false"
 PCIE_GEN3="false"
 ALLOW_BOOT_AUTOLOAD="false"
+FORCE_REBUILD="false"
 DRY_RUN="false"
 
 log_info()    { printf '%b[INFO]%b  %s\n' "${CYAN}" "${NC}" "$*"; }
@@ -57,6 +58,7 @@ Actions:
   --status          Check mpt3sas/st/sg modules, boot blacklist, PCIe SAS devices & /dev/nst* (no sudo)
 
 Options:
+  --force-rebuild   Rebuild and install patched mpt3sas even if an existing module is present
   --autoload        Opt-in: allow mpt3sas to load automatically at boot (not recommended on RPi CM4/Pi 5)
   --enable-pcie     Enable external PCIe slot (dtparam=pciex1) in /boot/firmware/config.txt
   --pcie-gen3       Also set dtparam=pciex1_gen=3 (use with --enable-pcie on RPi 5)
@@ -261,8 +263,9 @@ EOF
 }
 
 build_and_install_mpt3sas() {
-    if /sbin/modinfo mpt3sas >/dev/null 2>&1; then
+    if [[ "${FORCE_REBUILD}" != "true" ]] && /sbin/modinfo mpt3sas >/dev/null 2>&1; then
         log_success "Kernel module 'mpt3sas' is already installed: $(/sbin/modinfo -n mpt3sas)"
+        log_info "Use --force-rebuild to recompile with the ARM64 32-bit MMIO writel patch."
         return 0
     fi
 
@@ -305,16 +308,16 @@ build_and_install_mpt3sas() {
         built_modules+=("${work_dir}/irq_poll_compat/irq_poll_compat.ko")
     fi
 
-    # 2. Build raid_class.ko and scsi_transport_sas.ko if missing from running kernel
+    # 2. Build raid_class.ko and scsi_transport_sas.ko if missing or force-rebuilding
     mkdir -p "${work_dir}/scsi_deps"
     cp "${work_dir}/linux/drivers/scsi/"*.h "${work_dir}/scsi_deps/" 2>/dev/null || true
     local dep_objs=""
-    if ! /sbin/modinfo raid_class >/dev/null 2>&1; then
+    if [[ "${FORCE_REBUILD}" == "true" ]] || ! /sbin/modinfo raid_class >/dev/null 2>&1; then
         cp "${work_dir}/linux/drivers/scsi/raid_class.c" "${work_dir}/scsi_deps/"
         dep_objs+=" raid_class.o"
         built_modules+=("${work_dir}/scsi_deps/raid_class.ko")
     fi
-    if ! /sbin/modinfo scsi_transport_sas >/dev/null 2>&1; then
+    if [[ "${FORCE_REBUILD}" == "true" ]] || ! /sbin/modinfo scsi_transport_sas >/dev/null 2>&1; then
         cp "${work_dir}/linux/drivers/scsi/scsi_transport_sas.c" "${work_dir}/scsi_deps/"
         dep_objs+=" scsi_transport_sas.o"
         built_modules+=("${work_dir}/scsi_deps/scsi_transport_sas.ko")
@@ -330,9 +333,13 @@ EOF
         extra_symvers="${extra_symvers:+${extra_symvers} }${work_dir}/scsi_deps/Module.symvers"
     fi
 
-    # 3. Build mpt3sas.ko
-    log_info "Building mpt3sas.ko..."
+    # 3. Build mpt3sas.ko with ARM64/BCM2711 32-bit split MMIO writel patch
+    log_info "Patching mpt3sas_base.c to use 32-bit split writel (with wmb) on ARM64 and building mpt3sas.ko..."
     cp -r "${work_dir}/linux/drivers/scsi/mpt3sas" "${work_dir}/mpt3sas"
+    sed -i 's/#if defined(writeq) && defined(CONFIG_64BIT)/#if defined(writeq) \&\& defined(CONFIG_64BIT) \&\& !defined(CONFIG_ARM64)/' \
+        "${work_dir}/mpt3sas/mpt3sas_base.c"
+    sed -i 's/\t__raw_writel((u32)(b), addr);/\twmb();\n\t__raw_writel((u32)(b), addr);/' \
+        "${work_dir}/mpt3sas/mpt3sas_base.c"
     sed -i 's/^obj-\$(CONFIG_SCSI_MPT3SAS)/obj-m/' "${work_dir}/mpt3sas/Makefile"
     printf '\nccflags-y += -DCONFIG_SCSI_SAS_ATTRS_MODULE=1 -DCONFIG_RAID_CLASS_MODULE=1 -DCONFIG_SCSI_MPT3SAS_MODULE=1\n' >> "${work_dir}/mpt3sas/Makefile"
     make -C "${KBUILD_DIR}" M="${work_dir}/mpt3sas" KBUILD_EXTRA_SYMBOLS="${extra_symvers}" -j"$(nproc)" modules
@@ -352,13 +359,13 @@ EOF
 }
 
 configure_boot_policy() {
-    log_info "Writing safe Raspberry Pi mpt3sas module options (poll_queues=0 msix_disable=1)..."
+    log_info "Writing proven Raspberry Pi mpt3sas module options (poll_queues=0 msix_disable=0 max_msix_vectors=1)..."
     if [[ "${DRY_RUN}" == "true" ]]; then
-        printf '[DRY-RUN] Write /etc/modprobe.d/mpt3sas.conf (options mpt3sas poll_queues=0 msix_disable=1)\n'
+        printf '[DRY-RUN] Write /etc/modprobe.d/mpt3sas.conf (options mpt3sas poll_queues=0 msix_disable=0 max_msix_vectors=1)\n'
     else
         cat <<'EOF' | "${SUDO[@]}" tee /etc/modprobe.d/mpt3sas.conf >/dev/null
-# Safe Raspberry Pi PCIe options for Broadcom/LSI SAS2008/SAS3008 HBAs
-options mpt3sas poll_queues=0 msix_disable=1
+# Proven Raspberry Pi PCIe options for Broadcom/LSI SAS2008/SAS3008 HBAs
+options mpt3sas poll_queues=0 msix_disable=0 max_msix_vectors=1
 EOF
     fi
 
@@ -401,14 +408,14 @@ EOF
 }
 
 load_sas_on_demand() {
-    log_info "Loading st, sg, and mpt3sas on demand (poll_queues=0 msix_disable=1)..."
+    log_info "Loading st, sg, and mpt3sas on demand (poll_queues=0 msix_disable=0 max_msix_vectors=1)..."
     if [[ -f /etc/modprobe.d/blacklist-mpt3sas.conf ]] && grep -q '/bin/false' /etc/modprobe.d/blacklist-mpt3sas.conf; then
         log_warn "Removing '/bin/false' line from /etc/modprobe.d/blacklist-mpt3sas.conf so manual modprobe can succeed (keeping 'blacklist mpt3sas')..."
         run_cmd "${SUDO[@]}" sed -i '/\/bin\/false/d' /etc/modprobe.d/blacklist-mpt3sas.conf
     fi
     run_cmd "${SUDO[@]}" /sbin/modprobe st
     run_cmd "${SUDO[@]}" /sbin/modprobe sg
-    run_cmd "${SUDO[@]}" /sbin/modprobe mpt3sas poll_queues=0 msix_disable=1
+    run_cmd "${SUDO[@]}" /sbin/modprobe mpt3sas poll_queues=0 msix_disable=0 max_msix_vectors=1
     log_success "Loaded mpt3sas, st, and sg."
     if [[ "${DRY_RUN}" != "true" ]]; then
         sleep 2
@@ -455,6 +462,16 @@ configure_pcie_config_txt() {
     if [[ "${PCIE_GEN3}" == "true" ]] && ! grep -Eq '^[[:space:]]*dtparam=pciex1_gen=3' "${cfg_file}"; then
         printf 'dtparam=pciex1_gen=3\n' | "${SUDO[@]}" tee -a "${cfg_file}" >/dev/null
         log_success "Added dtparam=pciex1_gen=3 to ${cfg_file}."
+    fi
+
+    # Enable 32-bit PCIe DMA window for LSI SAS2008 on CM4/Pi5 if overlay exists
+    local dma_overlay="pcie-32bit-dma"
+    if [[ "${KVER}" == *rpi-2712* && -f /boot/firmware/overlays/pcie-32bit-dma-pi5.dtbo ]]; then
+        dma_overlay="pcie-32bit-dma-pi5"
+    fi
+    if [[ -f "/boot/firmware/overlays/${dma_overlay}.dtbo" ]] && ! grep -Eq "^[[:space:]]*dtoverlay=${dma_overlay}" "${cfg_file}"; then
+        printf 'dtoverlay=%s\n' "${dma_overlay}" | "${SUDO[@]}" tee -a "${cfg_file}" >/dev/null
+        log_success "Added dtoverlay=${dma_overlay} to ${cfg_file} (required for LSI SAS2008 DMA)."
     fi
 }
 
@@ -506,7 +523,8 @@ parse_args() {
             --disable-boot) ACTION="disable-boot"; shift ;;
             --deps-only)    ACTION="deps-only"; shift ;;
             --status)       ACTION="status"; shift ;;
-            --autoload)     ALLOW_BOOT_AUTOLOAD="true"; shift ;;
+            --autoload)      ALLOW_BOOT_AUTOLOAD="true"; shift ;;
+            --force-rebuild) FORCE_REBUILD="true"; shift ;;
             --enable-pcie)  ENABLE_PCIE="true"; shift ;;
             --pcie-gen3)    ENABLE_PCIE="true"; PCIE_GEN3="true"; shift ;;
             --branch)       RPI_LINUX_BRANCH="$2"; shift 2 ;;
