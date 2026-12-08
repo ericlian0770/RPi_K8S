@@ -27,6 +27,7 @@ Commands:
   kubeadm     Show Raspberry Pi kubeadm installer usage
   ai          List available AI coding CLIs & agents
   ltfs        Check LTFS / SCSI tape drive status
+  mpt3sas     Check Broadcom/LSI SAS HBA (mpt3sas) driver & PCIe status (no sudo)
   telephony   Check Conexant CX93010 modem, HylaFAX & Asterisk status
   -h, --help  Show this help message
 EOF
@@ -43,6 +44,7 @@ if [[ $# -gt 0 ]]; then
         kubeadm)   exec bash "${REPO_DIR}/k8s/rpi-kubeadm.sh" --help ;;
         ai)        exec bash "${REPO_DIR}/tools/ai-tools.sh" --list ;;
         ltfs)      exec bash "${REPO_DIR}/tools/ltfs-tape.sh" --status ;;
+        mpt3sas)   exec bash "${REPO_DIR}/tools/rpi-mpt3sas.sh" --status ;;
         telephony) exec bash "${REPO_DIR}/tools/telephony-modem.sh" --status ;;
         -h|--help) usage; exit 0 ;;
         *)         printf '%bUnknown command: %s%b\n' "${RED}" "$1" "${NC}" >&2; usage; exit 1 ;;

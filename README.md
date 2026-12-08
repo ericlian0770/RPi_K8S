@@ -21,6 +21,7 @@ RPi_K8S/
 │   ├── rpi-desktop-essentials.sh # Chromium, CJK fonts/fcitx5-chewing, btop/nvme/smart/tape/net diagnostics, dev tools & Docker
 │   ├── rpi-healthcheck.sh     # Non-destructive RPi healthcheck (power/throttling, cgroups, APT, USB SDR/Modem/Tape, offline data)
 │   ├── rpi-led-heartbeat.sh   # Raspberry Pi onboard ACT/PWR LED heartbeat, stealth & restore manager (live + config.txt)
+│   ├── rpi-mpt3sas.sh         # Broadcom/LSI SAS HBA (mpt3sas + scsi_transport_sas + raid_class + st/sg) kernel module builder
 │   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps, Kiwix ZIMs & OpenWrt flasher
 │   ├── survival-board/        # Zero-dependency offline emergency HTML portal (auto-deployed to lighttpd)
 │   ├── telephony-modem.sh     # Conexant CX93010 Serial, HylaFAX (Server/Client/Dual-Port), mgetty-voice & Asterisk PJSIP PBX
@@ -154,6 +155,10 @@ sudo bash tools/ltfs-tape.sh --install
 
 # Inspect connected SCSI / tape devices (/dev/sgX, /dev/nst0)
 bash tools/ltfs-tape.sh --status
+
+# Build & load Broadcom/LSI SAS HBA driver (mpt3sas + raid_class + scsi_transport_sas + st/sg) on RPi 5
+sudo bash tools/rpi-mpt3sas.sh --install --enable-pcie
+bash tools/rpi-mpt3sas.sh --status
 ```
 
 ### Off-Grid Survival & RF Core Toolkit (`tools/rpi-survival-rf.sh`)
