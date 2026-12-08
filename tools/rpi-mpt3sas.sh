@@ -30,6 +30,7 @@ RPI_LINUX_BRANCH="${RPI_LINUX_BRANCH:-rpi-${KMAJOR_MINOR}.y}"
 ACTION="install"
 ENABLE_PCIE="false"
 PCIE_GEN3="false"
+ALLOW_BOOT_AUTOLOAD="false"
 DRY_RUN="false"
 
 log_info()    { printf '%b[INFO]%b  %s\n' "${CYAN}" "${NC}" "$*"; }
@@ -44,12 +45,19 @@ Usage: $0 [OPTIONS]
 Install kernel headers, build dependencies, and Broadcom/LSI SAS HBA driver (mpt3sas)
 plus SCSI tape dependencies (raid_class, scsi_transport_sas, st, sg) on Raspberry Pi.
 
+By default, mpt3sas is BLACKLISTED from early boot auto-loading (prevents RPi PCIe boot
+hangs with SAS2008/SAS3008 HBAs) while remaining loadable on demand via '--load'.
+
 Actions:
-  --install         Install headers/deps, build & install mpt3sas modules, load & persist on boot (default)
+  --install         Install headers/deps, build mpt3sas modules, blacklist boot autoload (default)
+  --load            Load mpt3sas (with poll_queues=0 msix_disable=1), st, sg on demand & probe tape
+  --unload          Safely unload mpt3sas module before reboot/poweroff
+  --disable-boot    Prevent mpt3sas from loading at boot (blacklist mpt3sas + remove modules-load)
   --deps-only       Install kernel headers & module build dependencies only
-  --status          Check mpt3sas/st/sg modules, PCIe SAS devices, and /dev/nst* status (no sudo)
+  --status          Check mpt3sas/st/sg modules, boot blacklist, PCIe SAS devices & /dev/nst* (no sudo)
 
 Options:
+  --autoload        Opt-in: allow mpt3sas to load automatically at boot (not recommended on RPi CM4/Pi 5)
   --enable-pcie     Enable external PCIe slot (dtparam=pciex1) in /boot/firmware/config.txt
   --pcie-gen3       Also set dtparam=pciex1_gen=3 (use with --enable-pcie on RPi 5)
   --branch <NAME>   Override raspberrypi/linux git branch (default: ${RPI_LINUX_BRANCH})
@@ -57,8 +65,10 @@ Options:
   -h, --help        Show this help message
 
 Examples:
-  sudo $0 --install --enable-pcie
-  sudo $0 --install
+  sudo $0 --install --enable-pcie      # Build mpt3sas, keep boot safe (no auto-load at boot)
+  sudo $0 --disable-boot               # Ensure mpt3sas will NOT load during boot
+  sudo $0 --load                       # Manually load mpt3sas + st + sg AFTER boot & test LTO drive
+  sudo $0 --unload                     # Unload mpt3sas cleanly
   $0 --status
 EOF
 }
@@ -341,23 +351,79 @@ EOF
     log_success "Installed mpt3sas and dependencies into ${EXTRA_DIR} and updated depmod."
 }
 
-load_and_persist_modules() {
-    log_info "Loading mpt3sas, st (SCSI tape), and sg (SCSI generic) modules..."
-    for mod in mpt3sas st sg; do
-        run_cmd "${SUDO[@]}" /sbin/modprobe "${mod}"
-    done
-
+configure_boot_policy() {
+    log_info "Writing safe Raspberry Pi mpt3sas module options (poll_queues=0 msix_disable=1)..."
     if [[ "${DRY_RUN}" == "true" ]]; then
-        printf '[DRY-RUN] Write /etc/modules-load.d/mpt3sas-ltfs.conf (mpt3sas, st, sg)\n'
+        printf '[DRY-RUN] Write /etc/modprobe.d/mpt3sas.conf (options mpt3sas poll_queues=0 msix_disable=1)\n'
     else
-        cat <<'EOF' | "${SUDO[@]}" tee /etc/modules-load.d/mpt3sas-ltfs.conf >/dev/null
-# Broadcom/LSI SAS HBA + SCSI Tape drivers for LTFS
+        cat <<'EOF' | "${SUDO[@]}" tee /etc/modprobe.d/mpt3sas.conf >/dev/null
+# Safe Raspberry Pi PCIe options for Broadcom/LSI SAS2008/SAS3008 HBAs
+options mpt3sas poll_queues=0 msix_disable=1
+EOF
+    fi
+
+    if [[ "${ALLOW_BOOT_AUTOLOAD}" == "true" ]]; then
+        log_warn "Opt-in --autoload enabled: removing boot blacklist and enabling mpt3sas at boot."
+        run_cmd "${SUDO[@]}" rm -f /etc/modprobe.d/blacklist-mpt3sas.conf
+        if [[ "${DRY_RUN}" == "true" ]]; then
+            printf '[DRY-RUN] Write /etc/modules-load.d/mpt3sas-ltfs.conf (mpt3sas, st, sg)\n'
+        else
+            cat <<'EOF' | "${SUDO[@]}" tee /etc/modules-load.d/mpt3sas-ltfs.conf >/dev/null
 mpt3sas
 st
 sg
 EOF
-        log_success "Persisted boot modules in /etc/modules-load.d/mpt3sas-ltfs.conf."
+        fi
+    else
+        log_info "Disabling mpt3sas auto-load at boot (prevents PCIe boot hangs; manual 'sudo $0 --load' still works)..."
+        if [[ "${DRY_RUN}" == "true" ]]; then
+            printf '[DRY-RUN] Write /etc/modprobe.d/blacklist-mpt3sas.conf (blacklist mpt3sas only, no /bin/false)\n'
+            printf '[DRY-RUN] Write /etc/modules-load.d/mpt3sas-ltfs.conf (st, sg only)\n'
+        else
+            cat <<'EOF' | "${SUDO[@]}" tee /etc/modprobe.d/blacklist-mpt3sas.conf >/dev/null
+# Prevent udev from auto-loading mpt3sas during early boot on Raspberry Pi.
+# Manual loading after boot ('sudo modprobe mpt3sas' or 'tools/rpi-mpt3sas.sh --load') remains allowed.
+blacklist mpt3sas
+EOF
+            cat <<'EOF' | "${SUDO[@]}" tee /etc/modules-load.d/mpt3sas-ltfs.conf >/dev/null
+# Load SCSI tape & generic drivers at boot; load mpt3sas manually after boot
+st
+sg
+EOF
+            log_success "Configured safe boot: mpt3sas will NOT load at boot (use 'sudo $0 --load' after boot)."
+        fi
     fi
+
+    if [[ "${DRY_RUN}" != "true" ]] && command -v update-initramfs >/dev/null 2>&1; then
+        log_info "Updating initramfs so early boot respects mpt3sas blacklist..."
+        "${SUDO[@]}" update-initramfs -u -k "${KVER}" || true
+    fi
+}
+
+load_sas_on_demand() {
+    log_info "Loading st, sg, and mpt3sas on demand (poll_queues=0 msix_disable=1)..."
+    if [[ -f /etc/modprobe.d/blacklist-mpt3sas.conf ]] && grep -q '/bin/false' /etc/modprobe.d/blacklist-mpt3sas.conf; then
+        log_warn "Removing '/bin/false' line from /etc/modprobe.d/blacklist-mpt3sas.conf so manual modprobe can succeed (keeping 'blacklist mpt3sas')..."
+        run_cmd "${SUDO[@]}" sed -i '/\/bin\/false/d' /etc/modprobe.d/blacklist-mpt3sas.conf
+    fi
+    run_cmd "${SUDO[@]}" /sbin/modprobe st
+    run_cmd "${SUDO[@]}" /sbin/modprobe sg
+    run_cmd "${SUDO[@]}" /sbin/modprobe mpt3sas poll_queues=0 msix_disable=1
+    log_success "Loaded mpt3sas, st, and sg."
+    if [[ "${DRY_RUN}" != "true" ]]; then
+        sleep 2
+        show_status
+        if [[ -e /dev/nst0 ]] && command -v mt >/dev/null 2>&1; then
+            log_info "Querying /dev/nst0 tape drive status..."
+            "${SUDO[@]}" mt -f /dev/nst0 status || true
+        fi
+    fi
+}
+
+unload_sas() {
+    log_info "Unloading mpt3sas module..."
+    run_cmd "${SUDO[@]}" /sbin/modprobe -r mpt3sas || true
+    log_success "mpt3sas unloaded."
 }
 
 configure_pcie_config_txt() {
@@ -419,20 +485,34 @@ show_status() {
         printf '\nPCIe settings in /boot/firmware/config.txt:\n'
         grep -E '^[[:space:]]*dtparam=pciex1' /boot/firmware/config.txt | sed 's/^/  /' || echo "  (no dtparam=pciex1 set; run with --enable-pcie)"
     fi
+
+    printf '\nBoot auto-load policy:\n'
+    if [[ -f /etc/modprobe.d/blacklist-mpt3sas.conf ]] && grep -Eq '^[[:space:]]*blacklist[[:space:]]+mpt3sas' /etc/modprobe.d/blacklist-mpt3sas.conf; then
+        echo "  mpt3sas boot auto-load: DISABLED (safe — load manually via 'sudo $0 --load')"
+    else
+        echo "  mpt3sas boot auto-load: ENABLED"
+    fi
+    if [[ -f /etc/modprobe.d/mpt3sas.conf ]]; then
+        sed 's/^/  /' /etc/modprobe.d/mpt3sas.conf
+    fi
 }
 
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --install)     ACTION="install"; shift ;;
-            --deps-only)   ACTION="deps-only"; shift ;;
-            --status)      ACTION="status"; shift ;;
-            --enable-pcie) ENABLE_PCIE="true"; shift ;;
-            --pcie-gen3)   ENABLE_PCIE="true"; PCIE_GEN3="true"; shift ;;
-            --branch)      RPI_LINUX_BRANCH="$2"; shift 2 ;;
-            --dry-run)     DRY_RUN="true"; shift ;;
-            -h|--help)     usage; exit 0 ;;
-            *)             log_error "Unknown option: $1"; usage; exit 1 ;;
+            --install)      ACTION="install"; shift ;;
+            --load)         ACTION="load"; shift ;;
+            --unload)       ACTION="unload"; shift ;;
+            --disable-boot) ACTION="disable-boot"; shift ;;
+            --deps-only)    ACTION="deps-only"; shift ;;
+            --status)       ACTION="status"; shift ;;
+            --autoload)     ALLOW_BOOT_AUTOLOAD="true"; shift ;;
+            --enable-pcie)  ENABLE_PCIE="true"; shift ;;
+            --pcie-gen3)    ENABLE_PCIE="true"; PCIE_GEN3="true"; shift ;;
+            --branch)       RPI_LINUX_BRANCH="$2"; shift 2 ;;
+            --dry-run)      DRY_RUN="true"; shift ;;
+            -h|--help)      usage; exit 0 ;;
+            *)              log_error "Unknown option: $1"; usage; exit 1 ;;
         esac
     done
 }
@@ -446,10 +526,21 @@ main() {
         deps-only)
             install_dependencies
             ;;
+        disable-boot)
+            ALLOW_BOOT_AUTOLOAD="false"
+            configure_boot_policy
+            show_status
+            ;;
+        load)
+            load_sas_on_demand
+            ;;
+        unload)
+            unload_sas
+            ;;
         install)
             install_dependencies
             build_and_install_mpt3sas
-            load_and_persist_modules
+            configure_boot_policy
             configure_pcie_config_txt
             show_status
             ;;

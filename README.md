@@ -156,8 +156,10 @@ sudo bash tools/ltfs-tape.sh --install
 # Inspect connected SCSI / tape devices (/dev/sgX, /dev/nst0)
 bash tools/ltfs-tape.sh --status
 
-# Build & load Broadcom/LSI SAS HBA driver (mpt3sas + raid_class + scsi_transport_sas + st/sg) on RPi 5
+# Build Broadcom/LSI SAS HBA driver (mpt3sas) — blacklisted at boot by default for safe RPi PCIe startup
 sudo bash tools/rpi-mpt3sas.sh --install --enable-pcie
+# Load mpt3sas + st + sg safely AFTER boot & inspect LTO tape drive
+sudo bash tools/rpi-mpt3sas.sh --load
 bash tools/rpi-mpt3sas.sh --status
 ```
 
