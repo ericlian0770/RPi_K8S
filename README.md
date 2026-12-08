@@ -18,6 +18,7 @@ RPi_K8S/
 │   ├── ai-tools.sh            # Official installers for Gemini CLI, Codex, OpenCode, Pi, OpenClaw, Antigravity, Vibe, Hermes, VS Code, Cline
 │   ├── ltfs-tape.sh           # LTFS build dependencies + SCSI/tape drive utilities (mt-st, sg3-utils, lsscsi, fuse3)
 │   ├── rpi-airplay-uxplay.sh  # AirPlay Receiver: UxPlay (Mirroring + Audio) & Shairport-Sync (APT + armhf source build)
+│   ├── rpi-desktop-essentials.sh # Chromium, CJK fonts/fcitx5-chewing, btop/nvme/smart/tape/net diagnostics, dev tools & Docker
 │   ├── rpi-healthcheck.sh     # Non-destructive RPi healthcheck (power/throttling, cgroups, APT, USB SDR/Modem/Tape, offline data)
 │   ├── rpi-led-heartbeat.sh   # Raspberry Pi onboard ACT/PWR LED heartbeat, stealth & restore manager (live + config.txt)
 │   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps, Kiwix ZIMs & OpenWrt flasher
@@ -244,6 +245,14 @@ sudo bash tools/rpi-airplay-uxplay.sh --install-all --install-service
 
 # Build latest FDH2/UxPlay from source (useful on older 32-bit armhf Raspberry Pi OS)
 sudo bash tools/rpi-airplay-uxplay.sh --build-from-source --install-service
+```
+
+### Desktop, CJK Input & Diagnostics Essentials (`tools/rpi-desktop-essentials.sh`)
+
+Installs Chromium (+ l10n), `fonts-noto-cjk`, `fcitx5-chewing`, system/disk/tape monitors (`htop`, `btop`, `iotop`, `ncdu`, `nvme-cli`, `smartmontools`, `lm-sensors`, `lsscsi`, `sg3-utils`, `mt-st`, `mbuffer`), network & transfer tools (`bind9-dnsutils`/`dnsutils`, `mtr-tiny`, `iperf3`, `nmap`, `tcpdump`, `rclone`, `p7zip-full`), dev tools (`vim`, `neovim`, `python3-serial`), and Docker.
+
+```bash
+sudo bash tools/rpi-desktop-essentials.sh
 ```
 
 ---

@@ -21,6 +21,7 @@ Commands:
   health      Run Raspberry Pi / Linux healthcheck & readiness diagnostic (no sudo)
   led         Check Raspberry Pi ACT/PWR heartbeat LED status (no sudo)
   airplay     Check UxPlay & Shairport-Sync AirPlay receiver status (no sudo)
+  desktop     Show Raspberry Pi Desktop / Chromium / CJK / Diagnostics installer usage
   survival    Launch Off-Grid Survival, RF, Maps & Kiwix hub menu
   k3s         Show K3s installer usage
   kubeadm     Show Raspberry Pi kubeadm installer usage
@@ -36,6 +37,7 @@ if [[ $# -gt 0 ]]; then
         health)    exec bash "${REPO_DIR}/tools/rpi-healthcheck.sh" ;;
         led)       exec bash "${REPO_DIR}/tools/rpi-led-heartbeat.sh" --status ;;
         airplay)   exec bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --status ;;
+        desktop)   exec bash "${REPO_DIR}/tools/rpi-desktop-essentials.sh" --help ;;
         survival)  exec bash "${REPO_DIR}/tools/rpi-survival-rf.sh" ;;
         k3s)       exec bash "${REPO_DIR}/k8s/install-k3s.sh" --help ;;
         kubeadm)   exec bash "${REPO_DIR}/k8s/rpi-kubeadm.sh" --help ;;
