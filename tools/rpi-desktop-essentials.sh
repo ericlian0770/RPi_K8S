@@ -106,6 +106,9 @@ run_cmd apt-get install -y \
 
 echo "=== 6. 安裝 Docker Engine ==="
 if [[ -f /etc/apt/sources.list.d/docker.list ]] && apt-cache show docker-ce >/dev/null 2>&1; then
+    if dpkg -s docker-buildx >/dev/null 2>&1; then
+        run_cmd apt-get remove -y docker-buildx
+    fi
     run_cmd apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 else
     echo "未偵測到 Docker CE 官方來源，安裝 Debian/Ubuntu 內建 docker.io + docker-compose..."
