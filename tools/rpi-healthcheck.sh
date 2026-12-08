@@ -191,7 +191,7 @@ check_offline_inventory() {
         info "Kiwix ZIM directory (${zim_dir}) not created yet."
     fi
 
-    for svc in containerd docker k3s lighttpd ngircd mumble-server syncthing hylafax; do
+    for svc in containerd docker k3s lighttpd ngircd mumble-server syncthing hylafax avahi-daemon uxplay shairport-sync; do
         if systemctl is-active --quiet "${svc}" 2>/dev/null; then
             ok "Service active: ${svc}"
         fi

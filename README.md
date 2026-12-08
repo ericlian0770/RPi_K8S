@@ -17,6 +17,7 @@ RPi_K8S/
 ├── tools/
 │   ├── ai-tools.sh            # Official installers for Gemini CLI, Codex, OpenCode, Pi, OpenClaw, Antigravity, Vibe, Hermes, VS Code, Cline
 │   ├── ltfs-tape.sh           # LTFS build dependencies + SCSI/tape drive utilities (mt-st, sg3-utils, lsscsi, fuse3)
+│   ├── rpi-airplay-uxplay.sh  # AirPlay Receiver: UxPlay (Mirroring + Audio) & Shairport-Sync (APT + armhf source build)
 │   ├── rpi-healthcheck.sh     # Non-destructive RPi healthcheck (power/throttling, cgroups, APT, USB SDR/Modem/Tape, offline data)
 │   ├── rpi-led-heartbeat.sh   # Raspberry Pi onboard ACT/PWR LED heartbeat, stealth & restore manager (live + config.txt)
 │   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps, Kiwix ZIMs & OpenWrt flasher
@@ -228,6 +229,21 @@ sudo bash tools/rpi-led-heartbeat.sh --stealth
 
 # Restore default Raspberry Pi OS LED behavior (ACT=mmc0, PWR=default-on)
 sudo bash tools/rpi-led-heartbeat.sh --restore
+```
+
+### AirPlay Receiver: UxPlay + Shairport-Sync (`tools/rpi-airplay-uxplay.sh`)
+
+Installs **UxPlay** (AirPlay Screen Mirroring + Audio) and **Shairport-Sync** (dedicated AirPlay Audio) natively via APT on Debian 12/13 (`arm64` & `armhf` — no `snap` required!), with a `--build-from-source` fallback for older 32-bit `armhf` boards and non-colliding port/name configuration.
+
+```bash
+# Check UxPlay, Shairport-Sync, and Avahi mDNS status (no sudo)
+bash tools/rpi-airplay-uxplay.sh --status
+
+# Install UxPlay + Shairport-Sync + GStreamer + systemd auto-start on boot
+sudo bash tools/rpi-airplay-uxplay.sh --install-all --install-service
+
+# Build latest FDH2/UxPlay from source (useful on older 32-bit armhf Raspberry Pi OS)
+sudo bash tools/rpi-airplay-uxplay.sh --build-from-source --install-service
 ```
 
 ---

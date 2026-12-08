@@ -20,6 +20,7 @@ Unified entrypoint for RPi_K8S toolkits. Run with no arguments for the interacti
 Commands:
   health      Run Raspberry Pi / Linux healthcheck & readiness diagnostic (no sudo)
   led         Check Raspberry Pi ACT/PWR heartbeat LED status (no sudo)
+  airplay     Check UxPlay & Shairport-Sync AirPlay receiver status (no sudo)
   survival    Launch Off-Grid Survival, RF, Maps & Kiwix hub menu
   k3s         Show K3s installer usage
   kubeadm     Show Raspberry Pi kubeadm installer usage
@@ -34,6 +35,7 @@ if [[ $# -gt 0 ]]; then
     case "$1" in
         health)    exec bash "${REPO_DIR}/tools/rpi-healthcheck.sh" ;;
         led)       exec bash "${REPO_DIR}/tools/rpi-led-heartbeat.sh" --status ;;
+        airplay)   exec bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --status ;;
         survival)  exec bash "${REPO_DIR}/tools/rpi-survival-rf.sh" ;;
         k3s)       exec bash "${REPO_DIR}/k8s/install-k3s.sh" --help ;;
         kubeadm)   exec bash "${REPO_DIR}/k8s/rpi-kubeadm.sh" --help ;;
@@ -57,9 +59,10 @@ while true; do
     echo " 6) LTFS & SCSI Tape Drive Status"
     echo " 7) Conexant CX93010 Modem, HylaFAX & Asterisk Status"
     echo " 8) Raspberry Pi Heartbeat LED Status & Options"
+    echo " 9) AirPlay / UxPlay + Shairport-Sync Status & Options"
     echo " 0) Exit"
     printf "${CYAN}----------------------------------------------------------${NC}\n"
-    read -r -p "Select option [0-8]: " choice
+    read -r -p "Select option [0-9]: " choice
 
     case "${choice}" in
         1) bash "${REPO_DIR}/tools/rpi-healthcheck.sh" || true ;;
@@ -70,6 +73,7 @@ while true; do
         6) bash "${REPO_DIR}/tools/ltfs-tape.sh" --status || true ;;
         7) bash "${REPO_DIR}/tools/telephony-modem.sh" --status || true ;;
         8) bash "${REPO_DIR}/tools/rpi-led-heartbeat.sh" --status || true; bash "${REPO_DIR}/tools/rpi-led-heartbeat.sh" --help ;;
+        9) bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --status || true; bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --help ;;
         0) echo "Bye."; exit 0 ;;
         *) printf '%bInvalid choice.%b\n' "${YELLOW}" "${NC}" ;;
     esac
