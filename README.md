@@ -22,6 +22,7 @@ RPi_K8S/
 │   ├── rpi-healthcheck.sh     # Non-destructive RPi healthcheck (power/throttling, cgroups, APT, USB SDR/Modem/Tape, offline data)
 │   ├── rpi-led-heartbeat.sh   # Raspberry Pi onboard ACT/PWR LED heartbeat, stealth & restore manager (live + config.txt)
 │   ├── rpi-mpt3sas.sh         # Broadcom/LSI SAS HBA (mpt3sas + scsi_transport_sas + raid_class + st/sg) kernel module builder
+│   ├── rpi-mtk-root.sh        # MediaTek Android USB root toolkit (mtkclient BROM backup/unlock + native ARM64 Magisk patcher)
 │   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps, Kiwix ZIMs & OpenWrt flasher
 │   ├── survival-board/        # Zero-dependency offline emergency HTML portal (auto-deployed to lighttpd)
 │   ├── telephony-modem.sh     # Conexant CX93010 Serial, HylaFAX (Server/Client/Dual-Port), mgetty-voice & Asterisk PJSIP PBX
@@ -260,6 +261,33 @@ Installs Chromium (+ l10n), `fonts-noto-cjk`, `fcitx5-chewing`, system/disk/tape
 
 ```bash
 sudo bash tools/rpi-desktop-essentials.sh
+```
+
+### MediaTek Android USB Root Toolkit (`tools/rpi-mtk-root.sh`)
+
+End-to-end Raspberry Pi / ARM64 Linux USB rooting toolkit for MediaTek Android tablets and phones (verified on **Lenovo Tab M8 (4th Gen) 2024 — `TB301FU`, MT8768/MT6765, Android 13**). Installs `adb`, `fastboot`, `mtkclient` (CLI venv without heavy PySide6), and latest **Magisk APK**; dumps exact stock partitions (`boot`, `init_boot`, `vendor_boot`, `vbmeta*`, `seccfg`, `nvram`, `nvdata`, `proinfo`, `preloader`) over BROM; auto-detects `boot` vs `init_boot` ramdisk layout and patches natively on ARM64 via `libmagiskboot.so` + `boot_patch.sh`; unlocks `seccfg`, wipes `metadata`/`userdata`/`md_udc`, flashes the patched image (plus optional AVB-disabled `vbmeta`), and verifies `su`.
+
+```bash
+# Inspect connected USB/ADB devices, host tools, and existing backups (no sudo)
+bash tools/rpi-mtk-root.sh --status
+
+# Install adb, fastboot, mtkclient venv, udev rules & latest Magisk APK
+sudo bash tools/rpi-mtk-root.sh --install
+
+# Dump exact stock partitions & preloader via MediaTek BROM mode (stops ModemManager safely)
+bash tools/rpi-mtk-root.sh --backup
+
+# Auto-detect ramdisk target (boot_a vs init_boot_a), patch natively with Magisk, build AVB-disabled vbmeta
+bash tools/rpi-mtk-root.sh --patch
+
+# Unlock bootloader (seccfg), format userdata/metadata/md_udc, flash patched boot & reboot
+bash tools/rpi-mtk-root.sh --unlock-and-flash
+
+# Optional: also disable AVB verification in vbmeta_a, or flash it later if stock vbmeta bootloops
+bash tools/rpi-mtk-root.sh --flash-vbmeta-disabled
+
+# After Android boots and USB debugging is re-enabled, install Magisk APK & verify su
+bash tools/rpi-mtk-root.sh --install-magisk-app
 ```
 
 ---

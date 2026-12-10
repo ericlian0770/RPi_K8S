@@ -28,6 +28,7 @@ Commands:
   ai          List available AI coding CLIs & agents
   ltfs        Check LTFS / SCSI tape drive status
   mpt3sas     Check Broadcom/LSI SAS HBA (mpt3sas) driver & PCIe status (no sudo)
+  mtk-root    Check MediaTek Android USB root toolkit (mtkclient + Magisk) status
   telephony   Check Conexant CX93010 modem, HylaFAX & Asterisk status
   -h, --help  Show this help message
 EOF
@@ -45,6 +46,7 @@ if [[ $# -gt 0 ]]; then
         ai)        exec bash "${REPO_DIR}/tools/ai-tools.sh" --list ;;
         ltfs)      exec bash "${REPO_DIR}/tools/ltfs-tape.sh" --status ;;
         mpt3sas)   exec bash "${REPO_DIR}/tools/rpi-mpt3sas.sh" --status ;;
+        mtk-root)  exec bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --status ;;
         telephony) exec bash "${REPO_DIR}/tools/telephony-modem.sh" --status ;;
         -h|--help) usage; exit 0 ;;
         *)         printf '%bUnknown command: %s%b\n' "${RED}" "$1" "${NC}" >&2; usage; exit 1 ;;
@@ -64,9 +66,10 @@ while true; do
     echo " 7) Conexant CX93010 Modem, HylaFAX & Asterisk Status"
     echo " 8) Raspberry Pi Heartbeat LED Status & Options"
     echo " 9) AirPlay / UxPlay + Shairport-Sync Status & Options"
+    echo "10) MediaTek Android USB Root Toolkit (mtkclient + Magisk) Status"
     echo " 0) Exit"
     printf "${CYAN}----------------------------------------------------------${NC}\n"
-    read -r -p "Select option [0-9]: " choice
+    read -r -p "Select option [0-10]: " choice
 
     case "${choice}" in
         1) bash "${REPO_DIR}/tools/rpi-healthcheck.sh" || true ;;
@@ -78,6 +81,7 @@ while true; do
         7) bash "${REPO_DIR}/tools/telephony-modem.sh" --status || true ;;
         8) bash "${REPO_DIR}/tools/rpi-led-heartbeat.sh" --status || true; bash "${REPO_DIR}/tools/rpi-led-heartbeat.sh" --help ;;
         9) bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --status || true; bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --help ;;
+        10) bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --status || true; bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --help ;;
         0) echo "Bye."; exit 0 ;;
         *) printf '%bInvalid choice.%b\n' "${YELLOW}" "${NC}" ;;
     esac
