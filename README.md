@@ -122,8 +122,11 @@ Installs verified official CLI packages and editors on Linux, WSL2, or macOS wit
 # View all supported tools and install methods
 bash tools/ai-tools.sh --list
 
+# One-command Google Antigravity (CLI + Desktop IDE) + Gemini CLI bundle
+bash tools/ai-tools.sh --antigravity-gemini
+
 # Install specific tools
-bash tools/ai-tools.sh --only gemini,codex,opencode,antigravity,cline
+bash tools/ai-tools.sh --only gemini,codex,opencode,antigravity,antigravity-ide,cline
 
 # Preview commands without installing
 bash tools/ai-tools.sh --all --dry-run
@@ -141,6 +144,7 @@ Included tools:
 | `pi` | Pi Coding Agent | `npm install -g --ignore-scripts @earendil-works/pi-coding-agent` |
 | `openclaw` | OpenClaw | `https://openclaw.ai/install.sh` |
 | `antigravity` | Google Antigravity CLI (`agy`) | `https://antigravity.google/cli/install.sh` |
+| `antigravity-ide` | Google Antigravity Desktop IDE (`antigravity`) | Official Google APT repo (`antigravity-debian`, `amd64`/`arm64`) |
 | `vibe` | Mistral Vibe CLI | `https://mistral.ai/vibe/install.sh` |
 | `hermes` | Nous Research Hermes Agent | `https://hermes-agent.nousresearch.com/install.sh` |
 | `vscode` | Visual Studio Code | Official Microsoft APT repository |

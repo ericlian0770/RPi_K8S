@@ -11,6 +11,7 @@ ALL_TOOLS=(
     pi
     openclaw
     antigravity
+    antigravity-ide
     vibe
     hermes
     vscode
@@ -36,6 +37,7 @@ Install AI coding CLIs, agents, VS Code, and the Cline extension on Linux/WSL/ma
 
 Options:
   --all                     Install all supported tools
+  --antigravity-gemini      Install Google Antigravity (CLI + Desktop IDE) & Gemini CLI bundle
   --only <t1,t2,...>        Comma-separated subset of tools to install
   --list                    List available tools and their official install methods
   --dry-run                 Print install commands without executing them
@@ -46,7 +48,8 @@ Available tools:
 
 Examples:
   $0 --list
-  $0 --only gemini,codex,opencode,antigravity
+  $0 --antigravity-gemini
+  $0 --only gemini,codex,opencode,antigravity,antigravity-ide
   $0 --all
 EOF
 }
@@ -59,8 +62,9 @@ Available AI & Dev Tools:
   opencode     - OpenCode terminal agent     (https://opencode.ai/install)
   pi           - Pi Coding Agent             (npm: @earendil-works/pi-coding-agent, Node 22+)
   openclaw     - OpenClaw personal AI agent  (https://openclaw.ai/install.sh)
-  antigravity  - Google Antigravity CLI      (https://antigravity.google/cli/install.sh)
-  vibe         - Mistral Vibe CLI            (https://mistral.ai/vibe/install.sh)
+  antigravity     - Google Antigravity CLI      (https://antigravity.google/cli/install.sh)
+  antigravity-ide - Google Antigravity IDE      (Official Google APT repo on Debian/Ubuntu amd64/arm64)
+  vibe            - Mistral Vibe CLI            (https://mistral.ai/vibe/install.sh)
   hermes       - Nous Research Hermes Agent  (https://hermes-agent.nousresearch.com/install.sh)
   vscode       - Visual Studio Code          (Official Microsoft APT repo on Debian/Ubuntu)
   cline        - Cline VS Code extension     (code --install-extension saoudrizwan.claude-dev)
@@ -103,13 +107,54 @@ check_node_min_major() {
     [[ "${major}" -ge "${min_major}" ]]
 }
 
-install_gemini() {
+ensure_user_npm_prefix() {
+    if [[ "${DRY_RUN}" == "true" ]]; then
+        return 0
+    fi
+    if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+        local prefix
+        prefix="$(npm config get prefix 2>/dev/null || true)"
+        if [[ -z "${prefix}" || ! -w "${prefix}" ]]; then
+            mkdir -p "${HOME}/.local/bin"
+            npm config set prefix "${HOME}/.local"
+            export PATH="${HOME}/.local/bin:${PATH}"
+            if [[ -f "${HOME}/.bashrc" ]] && ! grep -q '\.local/bin' "${HOME}/.bashrc"; then
+                echo 'export PATH="$HOME/.local/bin:$PATH"' >> "${HOME}/.bashrc"
+            fi
+        fi
+    fi
+}
+
+run_sudo() {
+    if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
+
+ensure_npm() {
+    if command -v npm >/dev/null 2>&1; then
+        return 0
+    fi
+    if command -v apt-get >/dev/null 2>&1; then
+        log_info "'npm' not found; installing nodejs and npm via APT..."
+        run_cmd run_sudo apt-get update
+        run_cmd run_sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs npm
+        return 0
+    fi
     require_cmd npm || return 2
+}
+
+install_gemini() {
+    ensure_npm || return 2
+    ensure_user_npm_prefix
     run_cmd npm install -g @google/gemini-cli
 }
 
 install_codex() {
     require_cmd npm || return 2
+    ensure_user_npm_prefix
     run_cmd npm install -g @openai/codex
 }
 
@@ -123,6 +168,7 @@ install_pi() {
     if ! check_node_min_major 22; then
         log_warn "Pi Coding Agent recommends Node.js 22+; current version: $(node -v 2>/dev/null || echo 'missing')."
     fi
+    ensure_user_npm_prefix
     run_cmd npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 }
 
@@ -134,6 +180,42 @@ install_openclaw() {
 install_antigravity() {
     require_cmd curl || return 2
     run_pipe_installer "https://antigravity.google/cli/install.sh"
+    if [[ "${DRY_RUN}" != "true" && -f "${HOME}/.bashrc" ]] && ! grep -q '\.local/bin' "${HOME}/.bashrc"; then
+        echo 'export PATH="$HOME/.local/bin:$PATH"' >> "${HOME}/.bashrc"
+    fi
+}
+
+install_antigravity_ide() {
+    if ! command -v apt-get >/dev/null 2>&1; then
+        log_warn "Automatic Antigravity IDE APT setup currently supports Debian/Ubuntu (amd64/arm64). Download from https://antigravity.google/download on other OSes."
+        return 2
+    fi
+    require_cmd curl || return 2
+    require_cmd gpg || return 2
+
+    if [[ "${DRY_RUN}" == "true" ]]; then
+        printf '[DRY-RUN] Configure official Google Antigravity APT repo (antigravity-debian) and install antigravity\n'
+        return 0
+    fi
+
+    local arch
+    arch="$(dpkg --print-architecture)"
+    if [[ "${arch}" != "amd64" && "${arch}" != "arm64" ]]; then
+        log_warn "Google Antigravity APT repo supports amd64 and arm64; detected '${arch}'. Skipping."
+        return 2
+    fi
+
+    run_sudo install -d -m 0755 /etc/apt/keyrings
+    curl -fsSL https://us-central1-apt.pkg.dev/doc/repo-signing-key.gpg \
+        | gpg --dearmor --yes \
+        | run_sudo tee /etc/apt/keyrings/antigravity-repo-key.gpg >/dev/null
+    run_sudo chmod 644 /etc/apt/keyrings/antigravity-repo-key.gpg
+
+    echo "deb [arch=${arch} signed-by=/etc/apt/keyrings/antigravity-repo-key.gpg] https://us-central1-apt.pkg.dev/projects/antigravity-auto-updater-dev/ antigravity-debian main" \
+        | run_sudo tee /etc/apt/sources.list.d/antigravity.list >/dev/null
+
+    run_sudo apt-get update
+    run_sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y antigravity
 }
 
 install_vibe() {
@@ -161,17 +243,17 @@ install_vscode() {
 
     local arch
     arch="$(dpkg --print-architecture)"
-    sudo install -d -m 0755 /etc/apt/keyrings
+    run_sudo install -d -m 0755 /etc/apt/keyrings
     curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
-        | gpg --dearmor \
-        | sudo tee /etc/apt/keyrings/packages.microsoft.gpg >/dev/null
-    sudo chmod 644 /etc/apt/keyrings/packages.microsoft.gpg
+        | gpg --dearmor --yes \
+        | run_sudo tee /etc/apt/keyrings/packages.microsoft.gpg >/dev/null
+    run_sudo chmod 644 /etc/apt/keyrings/packages.microsoft.gpg
 
     echo "deb [arch=${arch} signed-by=/etc/apt/keyrings/packages.microsoft.gpg] https://packages.microsoft.com/repos/code stable main" \
-        | sudo tee /etc/apt/sources.list.d/vscode.list >/dev/null
+        | run_sudo tee /etc/apt/sources.list.d/vscode.list >/dev/null
 
-    sudo apt-get update
-    sudo apt-get install -y code
+    run_sudo apt-get update
+    run_sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y code
 }
 
 install_cline() {
@@ -192,6 +274,10 @@ parse_args() {
         case "$1" in
             --all)
                 SELECTED_TOOLS=("${ALL_TOOLS[@]}")
+                shift
+                ;;
+            --antigravity-gemini)
+                SELECTED_TOOLS=(gemini antigravity antigravity-ide)
                 shift
                 ;;
             --only)
@@ -236,8 +322,9 @@ main() {
             opencode)    install_opencode    || rc=$? ;;
             pi)          install_pi          || rc=$? ;;
             openclaw)    install_openclaw    || rc=$? ;;
-            antigravity) install_antigravity || rc=$? ;;
-            vibe)        install_vibe        || rc=$? ;;
+            antigravity)     install_antigravity     || rc=$? ;;
+            antigravity-ide) install_antigravity_ide || rc=$? ;;
+            vibe)            install_vibe            || rc=$? ;;
             hermes)      install_hermes      || rc=$? ;;
             vscode)      install_vscode      || rc=$? ;;
             cline)       install_cline       || rc=$? ;;

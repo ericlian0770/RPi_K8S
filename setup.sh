@@ -26,6 +26,7 @@ Commands:
   k3s         Show K3s installer usage
   kubeadm     Show Raspberry Pi kubeadm installer usage
   ai          List available AI coding CLIs & agents
+  antigravity Install Google Antigravity (CLI + Desktop IDE) & Gemini CLI bundle
   ltfs        Check LTFS / SCSI tape drive status
   mpt3sas     Check Broadcom/LSI SAS HBA (mpt3sas) driver & PCIe status (no sudo)
   mtk-root    Check MediaTek Android USB root toolkit (mtkclient + Magisk) status
@@ -43,7 +44,8 @@ if [[ $# -gt 0 ]]; then
         survival)  exec bash "${REPO_DIR}/tools/rpi-survival-rf.sh" ;;
         k3s)       exec bash "${REPO_DIR}/k8s/install-k3s.sh" --help ;;
         kubeadm)   exec bash "${REPO_DIR}/k8s/rpi-kubeadm.sh" --help ;;
-        ai)        exec bash "${REPO_DIR}/tools/ai-tools.sh" --list ;;
+        ai)          exec bash "${REPO_DIR}/tools/ai-tools.sh" --list ;;
+        antigravity) exec bash "${REPO_DIR}/tools/ai-tools.sh" --antigravity-gemini ;;
         ltfs)      exec bash "${REPO_DIR}/tools/ltfs-tape.sh" --status ;;
         mpt3sas)   exec bash "${REPO_DIR}/tools/rpi-mpt3sas.sh" --status ;;
         mtk-root)  exec bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --status ;;
@@ -67,9 +69,10 @@ while true; do
     echo " 8) Raspberry Pi Heartbeat LED Status & Options"
     echo " 9) AirPlay / UxPlay + Shairport-Sync Status & Options"
     echo "10) MediaTek Android USB Root Toolkit (mtkclient + Magisk) Status"
+    echo "11) Install Google Antigravity (CLI + Desktop IDE) + Gemini CLI"
     echo " 0) Exit"
     printf "${CYAN}----------------------------------------------------------${NC}\n"
-    read -r -p "Select option [0-10]: " choice
+    read -r -p "Select option [0-11]: " choice
 
     case "${choice}" in
         1) bash "${REPO_DIR}/tools/rpi-healthcheck.sh" || true ;;
@@ -82,6 +85,7 @@ while true; do
         8) bash "${REPO_DIR}/tools/rpi-led-heartbeat.sh" --status || true; bash "${REPO_DIR}/tools/rpi-led-heartbeat.sh" --help ;;
         9) bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --status || true; bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --help ;;
         10) bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --status || true; bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --help ;;
+        11) bash "${REPO_DIR}/tools/ai-tools.sh" --antigravity-gemini || true ;;
         0) echo "Bye."; exit 0 ;;
         *) printf '%bInvalid choice.%b\n' "${YELLOW}" "${NC}" ;;
     esac

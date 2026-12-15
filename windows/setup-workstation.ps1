@@ -15,6 +15,7 @@
 [CmdletBinding()]
 param(
     [switch]$SkipApps,
+    [switch]$SkipGeminiCLI,
     [switch]$SkipWSL,
     [string]$WslDistro = 'Ubuntu',
     [switch]$DryRun
@@ -32,6 +33,7 @@ function Test-IsAdministrator {
 $Packages = @(
     # Core Development & AI Tools
     @{ Category = 'Dev & AI'; Id = 'Microsoft.VisualStudioCode' }
+    @{ Category = 'Dev & AI'; Id = 'Google.Antigravity' }
     @{ Category = 'Dev & AI'; Id = 'Microsoft.VisualStudio.Community' }
     @{ Category = 'Dev & AI'; Id = 'Git.Git' }
     @{ Category = 'Dev & AI'; Id = 'OpenJS.NodeJS.LTS' }
@@ -89,6 +91,29 @@ if (-not $SkipApps) {
     Write-Host "`nPackage installation complete. Succeeded: $($succeeded.Count), Failed: $($failed.Count)." -ForegroundColor Green
     if ($failed.Count -gt 0) {
         Write-Warning "Failed packages: $($failed -join ', ')"
+    }
+}
+
+if (-not $SkipGeminiCLI) {
+    Write-Host "`n[Dev & AI] Installing Google Gemini CLI (@google/gemini-cli)..." -ForegroundColor Cyan
+    if ($DryRun) {
+        Write-Host '  [DRY-RUN] npm install -g @google/gemini-cli' -ForegroundColor DarkGray
+    } else {
+        $npmCmd = Get-Command npm -ErrorAction SilentlyContinue
+        if (-not $npmCmd -and (Test-Path "$env:ProgramFiles\nodejs\npm.cmd")) {
+            $env:Path = "$env:ProgramFiles\nodejs;$env:Path"
+            $npmCmd = Get-Command npm -ErrorAction SilentlyContinue
+        }
+        if ($npmCmd) {
+            & npm install -g @google/gemini-cli
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host 'Gemini CLI installed successfully.' -ForegroundColor Green
+            } else {
+                Write-Warning "Failed to install @google/gemini-cli (exit code $LASTEXITCODE)."
+            }
+        } else {
+            Write-Warning 'npm not found in PATH yet. Restart PowerShell after Node.js installation and run: npm install -g @google/gemini-cli'
+        }
     }
 }
 
