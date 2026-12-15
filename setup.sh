@@ -27,6 +27,7 @@ Commands:
   kubeadm     Show Raspberry Pi kubeadm installer usage
   ai          List available AI coding CLIs & agents
   antigravity Install Google Antigravity (CLI + Desktop IDE) & Gemini CLI bundle
+  claude      Install Anthropic Claude Code & OpenAI Codex / ChatGPT bundle
   ltfs        Check LTFS / SCSI tape drive status
   mpt3sas     Check Broadcom/LSI SAS HBA (mpt3sas) driver & PCIe status (no sudo)
   mtk-root    Check MediaTek Android USB root toolkit (mtkclient + Magisk) status
@@ -46,6 +47,7 @@ if [[ $# -gt 0 ]]; then
         kubeadm)   exec bash "${REPO_DIR}/k8s/rpi-kubeadm.sh" --help ;;
         ai)          exec bash "${REPO_DIR}/tools/ai-tools.sh" --list ;;
         antigravity) exec bash "${REPO_DIR}/tools/ai-tools.sh" --antigravity-gemini ;;
+        claude)      exec bash "${REPO_DIR}/tools/ai-tools.sh" --claude-chatgpt ;;
         ltfs)      exec bash "${REPO_DIR}/tools/ltfs-tape.sh" --status ;;
         mpt3sas)   exec bash "${REPO_DIR}/tools/rpi-mpt3sas.sh" --status ;;
         mtk-root)  exec bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --status ;;
@@ -70,9 +72,10 @@ while true; do
     echo " 9) AirPlay / UxPlay + Shairport-Sync Status & Options"
     echo "10) MediaTek Android USB Root Toolkit (mtkclient + Magisk) Status"
     echo "11) Install Google Antigravity (CLI + Desktop IDE) + Gemini CLI"
+    echo "12) Install Anthropic Claude Code + OpenAI Codex / ChatGPT"
     echo " 0) Exit"
     printf "${CYAN}----------------------------------------------------------${NC}\n"
-    read -r -p "Select option [0-11]: " choice
+    read -r -p "Select option [0-12]: " choice
 
     case "${choice}" in
         1) bash "${REPO_DIR}/tools/rpi-healthcheck.sh" || true ;;
@@ -86,6 +89,7 @@ while true; do
         9) bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --status || true; bash "${REPO_DIR}/tools/rpi-airplay-uxplay.sh" --help ;;
         10) bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --status || true; bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --help ;;
         11) bash "${REPO_DIR}/tools/ai-tools.sh" --antigravity-gemini || true ;;
+        12) bash "${REPO_DIR}/tools/ai-tools.sh" --claude-chatgpt || true ;;
         0) echo "Bye."; exit 0 ;;
         *) printf '%bInvalid choice.%b\n' "${YELLOW}" "${NC}" ;;
     esac

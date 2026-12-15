@@ -34,6 +34,9 @@ $Packages = @(
     # Core Development & AI Tools
     @{ Category = 'Dev & AI'; Id = 'Microsoft.VisualStudioCode' }
     @{ Category = 'Dev & AI'; Id = 'Google.Antigravity' }
+    @{ Category = 'Dev & AI'; Id = 'Anthropic.Claude' }
+    @{ Category = 'Dev & AI'; Id = 'Anthropic.ClaudeCode' }
+    @{ Category = 'Dev & AI'; Id = '9NT1R1C2HH7J'; Source = 'msstore'; Name = 'OpenAI ChatGPT' }
     @{ Category = 'Dev & AI'; Id = 'Microsoft.VisualStudio.Community' }
     @{ Category = 'Dev & AI'; Id = 'Git.Git' }
     @{ Category = 'Dev & AI'; Id = 'OpenJS.NodeJS.LTS' }
@@ -70,15 +73,17 @@ if (-not $SkipApps) {
 
     foreach ($pkg in $Packages) {
         $id = $pkg.Id
-        Write-Host "[$($pkg.Category)] Installing $id..." -ForegroundColor Cyan
+        $source = if ($pkg.ContainsKey('Source')) { $pkg.Source } else { 'winget' }
+        $label = if ($pkg.ContainsKey('Name')) { "$($pkg.Name) ($id)" } else { $id }
+        Write-Host "[$($pkg.Category)] Installing $label..." -ForegroundColor Cyan
 
         if ($DryRun) {
-            Write-Host "  [DRY-RUN] winget install --id $id --exact --source winget --accept-package-agreements --accept-source-agreements" -ForegroundColor DarkGray
+            Write-Host "  [DRY-RUN] winget install --id $id --exact --source $source --accept-package-agreements --accept-source-agreements" -ForegroundColor DarkGray
             $succeeded += $id
             continue
         }
 
-        & winget install --id $id --exact --source winget --accept-package-agreements --accept-source-agreements
+        & winget install --id $id --exact --source $source --accept-package-agreements --accept-source-agreements
         # Exit code 0 = installed; -1978335189 (0x8A15002B) = already installed with no applicable upgrade
         if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189) {
             $succeeded += $id
@@ -95,9 +100,12 @@ if (-not $SkipApps) {
 }
 
 if (-not $SkipGeminiCLI) {
-    Write-Host "`n[Dev & AI] Installing Google Gemini CLI (@google/gemini-cli)..." -ForegroundColor Cyan
+    $npmAiPkgs = @('@google/gemini-cli', '@openai/codex')
+    Write-Host "`n[Dev & AI] Installing AI CLIs ($($npmAiPkgs -join ', '))..." -ForegroundColor Cyan
     if ($DryRun) {
-        Write-Host '  [DRY-RUN] npm install -g @google/gemini-cli' -ForegroundColor DarkGray
+        foreach ($npmPkg in $npmAiPkgs) {
+            Write-Host "  [DRY-RUN] npm install -g $npmPkg" -ForegroundColor DarkGray
+        }
     } else {
         $npmCmd = Get-Command npm -ErrorAction SilentlyContinue
         if (-not $npmCmd -and (Test-Path "$env:ProgramFiles\nodejs\npm.cmd")) {
@@ -105,14 +113,16 @@ if (-not $SkipGeminiCLI) {
             $npmCmd = Get-Command npm -ErrorAction SilentlyContinue
         }
         if ($npmCmd) {
-            & npm install -g @google/gemini-cli
-            if ($LASTEXITCODE -eq 0) {
-                Write-Host 'Gemini CLI installed successfully.' -ForegroundColor Green
-            } else {
-                Write-Warning "Failed to install @google/gemini-cli (exit code $LASTEXITCODE)."
+            foreach ($npmPkg in $npmAiPkgs) {
+                & npm install -g $npmPkg
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Host "$npmPkg installed successfully." -ForegroundColor Green
+                } else {
+                    Write-Warning "Failed to install $npmPkg (exit code $LASTEXITCODE)."
+                }
             }
         } else {
-            Write-Warning 'npm not found in PATH yet. Restart PowerShell after Node.js installation and run: npm install -g @google/gemini-cli'
+            Write-Warning "npm not found in PATH yet. Restart PowerShell after Node.js installation and run: npm install -g $($npmAiPkgs -join ' ')"
         }
     }
 }

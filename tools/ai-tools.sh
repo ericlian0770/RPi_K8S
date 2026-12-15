@@ -6,6 +6,7 @@ set -euo pipefail
 
 ALL_TOOLS=(
     gemini
+    claude
     codex
     opencode
     pi
@@ -38,18 +39,20 @@ Install AI coding CLIs, agents, VS Code, and the Cline extension on Linux/WSL/ma
 Options:
   --all                     Install all supported tools
   --antigravity-gemini      Install Google Antigravity (CLI + Desktop IDE) & Gemini CLI bundle
+  --claude-chatgpt          Install Anthropic Claude Code & OpenAI Codex / ChatGPT bundle
   --only <t1,t2,...>        Comma-separated subset of tools to install
   --list                    List available tools and their official install methods
   --dry-run                 Print install commands without executing them
   -h, --help                Show this help message
 
 Available tools:
-  ${ALL_TOOLS[*]}
+  ${ALL_TOOLS[*]} (alias: chatgpt -> codex)
 
 Examples:
   $0 --list
   $0 --antigravity-gemini
-  $0 --only gemini,codex,opencode,antigravity,antigravity-ide
+  $0 --claude-chatgpt
+  $0 --only gemini,claude,codex,antigravity,antigravity-ide
   $0 --all
 EOF
 }
@@ -57,17 +60,18 @@ EOF
 list_tools() {
     cat <<'EOF'
 Available AI & Dev Tools:
-  gemini       - Google Gemini CLI           (npm: @google/gemini-cli)
-  codex        - OpenAI Codex CLI            (npm: @openai/codex)
-  opencode     - OpenCode terminal agent     (https://opencode.ai/install)
-  pi           - Pi Coding Agent             (npm: @earendil-works/pi-coding-agent, Node 22+)
-  openclaw     - OpenClaw personal AI agent  (https://openclaw.ai/install.sh)
+  gemini          - Google Gemini CLI           (npm: @google/gemini-cli)
+  claude          - Anthropic Claude Code CLI   (https://claude.ai/install.sh + Claude desktop shortcut)
+  codex (chatgpt) - OpenAI Codex / ChatGPT CLI  (npm: @openai/codex + ChatGPT desktop shortcut)
+  opencode        - OpenCode terminal agent     (https://opencode.ai/install)
+  pi              - Pi Coding Agent             (npm: @earendil-works/pi-coding-agent, Node 22+)
+  openclaw        - OpenClaw personal AI agent  (https://openclaw.ai/install.sh)
   antigravity     - Google Antigravity CLI      (https://antigravity.google/cli/install.sh)
   antigravity-ide - Google Antigravity IDE      (Official Google APT repo on Debian/Ubuntu amd64/arm64)
   vibe            - Mistral Vibe CLI            (https://mistral.ai/vibe/install.sh)
-  hermes       - Nous Research Hermes Agent  (https://hermes-agent.nousresearch.com/install.sh)
-  vscode       - Visual Studio Code          (Official Microsoft APT repo on Debian/Ubuntu)
-  cline        - Cline VS Code extension     (code --install-extension saoudrizwan.claude-dev)
+  hermes          - Nous Research Hermes Agent  (https://hermes-agent.nousresearch.com/install.sh)
+  vscode          - Visual Studio Code          (Official Microsoft APT repo on Debian/Ubuntu)
+  cline           - Cline VS Code extension     (code --install-extension saoudrizwan.claude-dev)
 EOF
 }
 
@@ -146,16 +150,59 @@ ensure_npm() {
     require_cmd npm || return 2
 }
 
+create_webapp_desktop_entry() {
+    local slug="$1"
+    local title="$2"
+    local url="$3"
+    local browser=""
+    for b in google-chrome chromium chromium-browser; do
+        if command -v "${b}" >/dev/null 2>&1; then
+            browser="$(command -v "${b}")"
+            break
+        fi
+    done
+    if [[ -z "${browser}" ]]; then
+        return 0
+    fi
+    if [[ "${DRY_RUN}" == "true" ]]; then
+        printf '[DRY-RUN] Create desktop launcher ~/.local/share/applications/%s.desktop -> %s --app=%s\n' "${slug}" "${browser}" "${url}"
+        return 0
+    fi
+    local app_dir="${HOME}/.local/share/applications"
+    mkdir -p "${app_dir}"
+    cat > "${app_dir}/${slug}.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=${title}
+Comment=${title} Web App
+Exec=${browser} --app=${url}
+Terminal=false
+Categories=Development;Network;
+StartupNotify=true
+EOF
+    chmod 644 "${app_dir}/${slug}.desktop"
+}
+
 install_gemini() {
     ensure_npm || return 2
     ensure_user_npm_prefix
     run_cmd npm install -g @google/gemini-cli
 }
 
+install_claude() {
+    require_cmd curl || return 2
+    run_pipe_installer "https://claude.ai/install.sh"
+    if [[ "${DRY_RUN}" != "true" && -f "${HOME}/.bashrc" ]] && ! grep -q '\.local/bin' "${HOME}/.bashrc"; then
+        echo 'export PATH="$HOME/.local/bin:$PATH"' >> "${HOME}/.bashrc"
+    fi
+    create_webapp_desktop_entry "claude-ai" "Claude" "https://claude.ai"
+}
+
 install_codex() {
-    require_cmd npm || return 2
+    ensure_npm || return 2
     ensure_user_npm_prefix
     run_cmd npm install -g @openai/codex
+    create_webapp_desktop_entry "chatgpt-web" "ChatGPT" "https://chatgpt.com"
 }
 
 install_opencode() {
@@ -280,6 +327,10 @@ parse_args() {
                 SELECTED_TOOLS=(gemini antigravity antigravity-ide)
                 shift
                 ;;
+            --claude-chatgpt)
+                SELECTED_TOOLS=(claude codex)
+                shift
+                ;;
             --only)
                 IFS=',' read -r -a SELECTED_TOOLS <<< "$2"
                 shift 2
@@ -317,9 +368,10 @@ main() {
         log_info "Installing '${tool}'..."
         rc=0
         case "${tool}" in
-            gemini)      install_gemini      || rc=$? ;;
-            codex)       install_codex       || rc=$? ;;
-            opencode)    install_opencode    || rc=$? ;;
+            gemini)          install_gemini          || rc=$? ;;
+            claude)          install_claude          || rc=$? ;;
+            codex|chatgpt)   install_codex           || rc=$? ;;
+            opencode)        install_opencode        || rc=$? ;;
             pi)          install_pi          || rc=$? ;;
             openclaw)    install_openclaw    || rc=$? ;;
             antigravity)     install_antigravity     || rc=$? ;;

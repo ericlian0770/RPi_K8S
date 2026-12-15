@@ -125,8 +125,11 @@ bash tools/ai-tools.sh --list
 # One-command Google Antigravity (CLI + Desktop IDE) + Gemini CLI bundle
 bash tools/ai-tools.sh --antigravity-gemini
 
+# One-command Anthropic Claude Code + OpenAI Codex / ChatGPT bundle
+bash tools/ai-tools.sh --claude-chatgpt
+
 # Install specific tools
-bash tools/ai-tools.sh --only gemini,codex,opencode,antigravity,antigravity-ide,cline
+bash tools/ai-tools.sh --only gemini,claude,codex,opencode,antigravity,antigravity-ide,cline
 
 # Preview commands without installing
 bash tools/ai-tools.sh --all --dry-run
@@ -139,7 +142,8 @@ Included tools:
 | Name | Tool | Install Source |
 | :--- | :--- | :--- |
 | `gemini` | Google Gemini CLI | `npm install -g @google/gemini-cli` |
-| `codex` | OpenAI Codex CLI | `npm install -g @openai/codex` |
+| `claude` | Anthropic Claude Code CLI (+ Claude Web App shortcut) | `https://claude.ai/install.sh` |
+| `codex` (`chatgpt`) | OpenAI Codex / ChatGPT CLI (+ ChatGPT Web App shortcut) | `npm install -g @openai/codex` |
 | `opencode` | OpenCode | `https://opencode.ai/install` |
 | `pi` | Pi Coding Agent | `npm install -g --ignore-scripts @earendil-works/pi-coding-agent` |
 | `openclaw` | OpenClaw | `https://openclaw.ai/install.sh` |
