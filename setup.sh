@@ -31,6 +31,7 @@ Commands:
   ltfs        Check LTFS / SCSI tape drive status
   mpt3sas     Check Broadcom/LSI SAS HBA (mpt3sas) driver & PCIe status (no sudo)
   mtk-root    Check MediaTek Android USB root toolkit (mtkclient + Magisk) status
+  plume       Check PlumeImpactor (iOS sideloading via Flatpak/Flathub) status (no sudo)
   telephony   Check Conexant CX93010 modem, HylaFAX & Asterisk status
   -h, --help  Show this help message
 EOF
@@ -51,6 +52,7 @@ if [[ $# -gt 0 ]]; then
         ltfs)      exec bash "${REPO_DIR}/tools/ltfs-tape.sh" --status ;;
         mpt3sas)   exec bash "${REPO_DIR}/tools/rpi-mpt3sas.sh" --status ;;
         mtk-root)  exec bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --status ;;
+        plume)     exec bash "${REPO_DIR}/tools/plume-impactor.sh" --status ;;
         telephony) exec bash "${REPO_DIR}/tools/telephony-modem.sh" --status ;;
         -h|--help) usage; exit 0 ;;
         *)         printf '%bUnknown command: %s%b\n' "${RED}" "$1" "${NC}" >&2; usage; exit 1 ;;
@@ -73,9 +75,10 @@ while true; do
     echo "10) MediaTek Android USB Root Toolkit (mtkclient + Magisk) Status"
     echo "11) Install Google Antigravity (CLI + Desktop IDE) + Gemini CLI"
     echo "12) Install Anthropic Claude Code + OpenAI Codex / ChatGPT"
+    echo "13) PlumeImpactor (iOS Sideloading via Flatpak/Flathub) Status & Options"
     echo " 0) Exit"
     printf "${CYAN}----------------------------------------------------------${NC}\n"
-    read -r -p "Select option [0-12]: " choice
+    read -r -p "Select option [0-13]: " choice
 
     case "${choice}" in
         1) bash "${REPO_DIR}/tools/rpi-healthcheck.sh" || true ;;
@@ -90,6 +93,7 @@ while true; do
         10) bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --status || true; bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --help ;;
         11) bash "${REPO_DIR}/tools/ai-tools.sh" --antigravity-gemini || true ;;
         12) bash "${REPO_DIR}/tools/ai-tools.sh" --claude-chatgpt || true ;;
+        13) bash "${REPO_DIR}/tools/plume-impactor.sh" --status || true; bash "${REPO_DIR}/tools/plume-impactor.sh" --help ;;
         0) echo "Bye."; exit 0 ;;
         *) printf '%bInvalid choice.%b\n' "${YELLOW}" "${NC}" ;;
     esac

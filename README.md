@@ -17,6 +17,7 @@ RPi_K8S/
 ├── tools/
 │   ├── ai-tools.sh            # Official installers for Gemini CLI, Codex, OpenCode, Pi, OpenClaw, Antigravity, Vibe, Hermes, VS Code, Cline
 │   ├── ltfs-tape.sh           # LTFS build dependencies + SCSI/tape drive utilities (mt-st, sg3-utils, lsscsi, fuse3)
+│   ├── plume-impactor.sh      # PlumeImpactor (dev.khcrysalis.PlumeImpactor) Flatpak/Flathub iOS sideloading installer & runner
 │   ├── rpi-airplay-uxplay.sh  # AirPlay Receiver: UxPlay (Mirroring + Audio) & Shairport-Sync (APT + armhf source build)
 │   ├── rpi-desktop-essentials.sh # Chromium, CJK fonts/fcitx5-chewing, btop/nvme/smart/tape/net diagnostics, dev tools & Docker
 │   ├── rpi-healthcheck.sh     # Non-destructive RPi healthcheck (power/throttling, cgroups, APT, USB SDR/Modem/Tape, offline data)
@@ -296,6 +297,28 @@ bash tools/rpi-mtk-root.sh --flash-vbmeta-disabled
 
 # After Android boots and USB debugging is re-enabled, install Magisk APK & verify su
 bash tools/rpi-mtk-root.sh --install-magisk-app
+```
+
+### PlumeImpactor — iOS Sideloading via Flatpak (`tools/plume-impactor.sh`)
+
+Sets up **Flatpak**, the official **Flathub** repository (`https://flathub.org/en/setup`), and `usbmuxd`, then installs and runs **PlumeImpactor** (`dev.khcrysalis.PlumeImpactor`) on Linux (Debian/Ubuntu, Fedora, Arch, openSUSE).
+
+```bash
+# Check Flatpak, Flathub remote, PlumeImpactor, usbmuxd & connected Apple USB devices (no sudo)
+bash tools/plume-impactor.sh --status
+
+# Install Flatpak + usbmuxd, add Flathub, and install dev.khcrysalis.PlumeImpactor
+sudo bash tools/plume-impactor.sh --install
+
+# Or install in user scope (when flatpak is already installed)
+bash tools/plume-impactor.sh --install --user
+
+# Launch PlumeImpactor (wraps: flatpak run dev.khcrysalis.PlumeImpactor)
+bash tools/plume-impactor.sh --run
+
+# Update or preview commands without modifying the system
+sudo bash tools/plume-impactor.sh --update
+bash tools/plume-impactor.sh --install --dry-run
 ```
 
 ---
