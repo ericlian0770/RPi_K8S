@@ -25,6 +25,7 @@ RPi_K8S/
 │   ├── rpi-mpt3sas.sh         # Broadcom/LSI SAS HBA (mpt3sas + scsi_transport_sas + raid_class + st/sg) kernel module builder
 │   ├── rpi-mtk-root.sh        # MediaTek Android USB root toolkit (mtkclient BROM backup/unlock + native ARM64 Magisk patcher)
 │   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps, Kiwix ZIMs & OpenWrt flasher
+│   ├── rtw88-wifi-fix.sh      # Realtek rtw88 PCIe Wi-Fi (RTL8821CE/8822CE) Deep PS, LPS & BIOS ASPM/L1SS fix
 │   ├── survival-board/        # Zero-dependency offline emergency HTML portal (auto-deployed to lighttpd)
 │   ├── telephony-modem.sh     # Conexant CX93010 Serial, HylaFAX (Server/Client/Dual-Port), mgetty-voice & Asterisk PJSIP PBX
 │   └── cx93010_auto_dial.py   # Python pyserial CX93010 voice auto-dialer, AT tester & WAV (AT+VTX) streamer
@@ -319,6 +320,25 @@ bash tools/plume-impactor.sh --run
 # Update or preview commands without modifying the system
 sudo bash tools/plume-impactor.sh --update
 bash tools/plume-impactor.sh --install --dry-run
+```
+
+### Realtek `rtw88` PCIe Wi-Fi Fix (`tools/rtw88-wifi-fix.sh`)
+
+Diagnoses and permanently fixes Realtek `rtw88` PCIe Wi-Fi dropouts and `dmesg` spam (`firmware failed to ack driver for leaving Deep Power mode`, `failed to read ASPM, ret=-5`, `firmware failed to leave lps state`, `mac power on failed`, PCIe `header type 7f`)—verified on **Lenovo IdeaPad 81MU (`RTL8821CE [10ec:c821]`, Ubuntu 24.04, kernel 6.16.4)**. Configures `rtw88_core disable_lps_deep=y` + `rtw88_pci disable_aspm=y`, fixes NetworkManager `wifi.powersave = 2` override ordering (`zz-wifi-powersave-off.conf`) + `iw` dispatcher, and installs udev/systemd/resume hooks using `setpci` to clear BIOS-locked PCIe ASPM L0s/L1 and L1.1/L1.2 Substates on both the card and its parent root port.
+
+```bash
+# Inspect rtw88 PCIe devices, ASPM/L1SS registers, module params, NM powersave & dmesg
+sudo bash tools/rtw88-wifi-fix.sh --status
+
+# Install all persistent fixes (modprobe, NetworkManager, udev, systemd & sleep hook)
+sudo bash tools/rtw88-wifi-fix.sh --install
+
+# Preview actions without modifying the system
+bash tools/rtw88-wifi-fix.sh --install --dry-run
+
+# Apply runtime ASPM/L1SS and iw power_save off immediately, or uninstall
+sudo bash tools/rtw88-wifi-fix.sh --apply-now
+sudo bash tools/rtw88-wifi-fix.sh --uninstall
 ```
 
 ---

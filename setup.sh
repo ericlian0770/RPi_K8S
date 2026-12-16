@@ -32,6 +32,7 @@ Commands:
   mpt3sas     Check Broadcom/LSI SAS HBA (mpt3sas) driver & PCIe status (no sudo)
   mtk-root    Check MediaTek Android USB root toolkit (mtkclient + Magisk) status
   plume       Check PlumeImpactor (iOS sideloading via Flatpak/Flathub) status (no sudo)
+  rtw88       Check Realtek rtw88 PCIe Wi-Fi (RTL8821CE) ASPM / LPS fix status
   telephony   Check Conexant CX93010 modem, HylaFAX & Asterisk status
   -h, --help  Show this help message
 EOF
@@ -53,6 +54,7 @@ if [[ $# -gt 0 ]]; then
         mpt3sas)   exec bash "${REPO_DIR}/tools/rpi-mpt3sas.sh" --status ;;
         mtk-root)  exec bash "${REPO_DIR}/tools/rpi-mtk-root.sh" --status ;;
         plume)     exec bash "${REPO_DIR}/tools/plume-impactor.sh" --status ;;
+        rtw88)     exec bash "${REPO_DIR}/tools/rtw88-wifi-fix.sh" --status ;;
         telephony) exec bash "${REPO_DIR}/tools/telephony-modem.sh" --status ;;
         -h|--help) usage; exit 0 ;;
         *)         printf '%bUnknown command: %s%b\n' "${RED}" "$1" "${NC}" >&2; usage; exit 1 ;;
@@ -76,9 +78,10 @@ while true; do
     echo "11) Install Google Antigravity (CLI + Desktop IDE) + Gemini CLI"
     echo "12) Install Anthropic Claude Code + OpenAI Codex / ChatGPT"
     echo "13) PlumeImpactor (iOS Sideloading via Flatpak/Flathub) Status & Options"
+    echo "14) Realtek rtw88 PCIe Wi-Fi (RTL8821CE) ASPM / LPS Fix Status & Options"
     echo " 0) Exit"
     printf "${CYAN}----------------------------------------------------------${NC}\n"
-    read -r -p "Select option [0-13]: " choice
+    read -r -p "Select option [0-14]: " choice
 
     case "${choice}" in
         1) bash "${REPO_DIR}/tools/rpi-healthcheck.sh" || true ;;
@@ -94,6 +97,7 @@ while true; do
         11) bash "${REPO_DIR}/tools/ai-tools.sh" --antigravity-gemini || true ;;
         12) bash "${REPO_DIR}/tools/ai-tools.sh" --claude-chatgpt || true ;;
         13) bash "${REPO_DIR}/tools/plume-impactor.sh" --status || true; bash "${REPO_DIR}/tools/plume-impactor.sh" --help ;;
+        14) bash "${REPO_DIR}/tools/rtw88-wifi-fix.sh" --status || true; bash "${REPO_DIR}/tools/rtw88-wifi-fix.sh" --help ;;
         0) echo "Bye."; exit 0 ;;
         *) printf '%bInvalid choice.%b\n' "${YELLOW}" "${NC}" ;;
     esac
