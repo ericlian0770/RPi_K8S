@@ -24,6 +24,7 @@ RPi_K8S/
 │   ├── rpi-led-heartbeat.sh   # Raspberry Pi onboard ACT/PWR LED heartbeat, stealth & restore manager (live + config.txt)
 │   ├── rpi-mpt3sas.sh         # Broadcom/LSI SAS HBA (mpt3sas + scsi_transport_sas + raid_class + st/sg) kernel module builder
 │   ├── rpi-mtk-root.sh        # MediaTek Android USB root toolkit (mtkclient BROM backup/unlock + native ARM64 Magisk patcher)
+│   ├── rpi-remote-desktop.sh  # Raspberry Pi / Debian / Ubuntu RDP (xrdp) + VNC (wayvnc) manager with Wayland/DRM fixes
 │   ├── rpi-survival-rf.sh     # Raspberry Pi Off-Grid Survival, Comms, SDR/PortaPack, Offline Maps, Kiwix ZIMs & OpenWrt flasher
 │   ├── rtw88-wifi-fix.sh      # Realtek rtw88 PCIe Wi-Fi (RTL8821CE/8822CE) Deep PS, LPS & BIOS ASPM/L1SS fix
 │   ├── survival-board/        # Zero-dependency offline emergency HTML portal (auto-deployed to lighttpd)
@@ -271,6 +272,28 @@ Installs Chromium (+ l10n), `fonts-noto-cjk`, `fcitx5-chewing`, system/disk/tape
 
 ```bash
 sudo bash tools/rpi-desktop-essentials.sh
+```
+
+### Remote Desktop: RDP + VNC Manager (`tools/rpi-remote-desktop.sh`)
+
+Enables and configures both **VNC (`wayvnc` on port `5900`)** and **RDP (`xrdp` + `xorgxrdp` on port `3389`)** on Raspberry Pi OS (Bookworm/Trixie `labwc` Wayland + `lightdm`) and Debian/Ubuntu—automatically adding `xrdp` to `ssl-cert`, clearing `DRMDevice` in `/etc/X11/xrdp/xorg.conf` to avoid black screens, and creating a clean `~/.xsession` unsetting `DBUS_SESSION_BUS_ADDRESS` and `XDG_RUNTIME_DIR` so RDP coexists with an auto-logged-in Wayland desktop.
+
+```bash
+# Check active VNC/RDP services, listening ports, and ~/.xsession (no sudo)
+bash tools/rpi-remote-desktop.sh --status
+
+# Enable both VNC (5900) and RDP (3389) with Raspberry Pi OS Wayland/DRM fixes
+sudo bash tools/rpi-remote-desktop.sh --enable-all
+
+# Enable only VNC or only RDP (optional --desktop rpd-x|xfce|lxde|auto)
+sudo bash tools/rpi-remote-desktop.sh --enable-vnc
+sudo bash tools/rpi-remote-desktop.sh --enable-rdp --desktop rpd-x
+
+# Preview changes without modifying the system
+bash tools/rpi-remote-desktop.sh --enable-all --dry-run
+
+# Stop and disable VNC & RDP services
+sudo bash tools/rpi-remote-desktop.sh --disable-all
 ```
 
 ### MediaTek Android USB Root Toolkit (`tools/rpi-mtk-root.sh`)
